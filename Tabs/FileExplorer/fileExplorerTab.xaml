@@ -1,0 +1,43 @@
+<UserControl x:Class="TDM.Tabs.FileExplorer.FileExplorerTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#1E1E1E">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="PathBox" Height="32" VerticalContentAlignment="Center"
+                     Background="#1F1F1F" Foreground="White" BorderBrush="#4A4A4A" Text="C:\"/>
+            <Button Grid.Column="1" Content="Load" Width="80" Margin="8,0,0,0" Click="LoadPath_Click"/>
+            <Button Grid.Column="2" Content="Up" Width="80" Margin="8,0,0,0" Click="UpPath_Click"/>
+            <Button Grid.Column="3" Content="New Folder" Width="110" Margin="8,0,0,0" Click="NewFolder_Click"/>
+            <Button Grid.Column="4" Content="Delete Selected" Width="120" Margin="8,0,0,0" Click="DeleteSelected_Click"/>
+        </Grid>
+
+        <ListView Grid.Row="1" x:Name="FileListView" Background="#1F1F1F" Foreground="White" BorderBrush="#4A4A4A"
+                  MouseDoubleClick="FileListView_MouseDoubleClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Name" Width="360" DisplayMemberBinding="{Binding Name}"/>
+                    <GridViewColumn Header="Type" Width="120" DisplayMemberBinding="{Binding Type}"/>
+                    <GridViewColumn Header="Size" Width="120" DisplayMemberBinding="{Binding Size}"/>
+                    <GridViewColumn Header="Modified" Width="170" DisplayMemberBinding="{Binding Modified}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <TextBlock Grid.Row="2" x:Name="StatusText" Foreground="#BFBFBF" Margin="0,8,0,0"/>
+    </Grid>
+</UserControl>

@@ -1,0 +1,58 @@
+<UserControl x:Class="TDM.Tabs.Dashboard.DashboardTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#1E1E1E">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10">
+            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="CPU Usage" Foreground="#BFBFBF"/>
+                    <TextBlock x:Name="CpuUsageText" Text="0%" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+            </Border>
+            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="RAM Usage" Foreground="#BFBFBF"/>
+                    <TextBlock x:Name="RamUsageText" Text="0 GB" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+            </Border>
+            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="Disk Usage" Foreground="#BFBFBF"/>
+                    <TextBlock x:Name="DiskUsageText" Text="0 GB" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+            </Border>
+            <Border Background="#2A2A2A" CornerRadius="8" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="Network" Foreground="#BFBFBF"/>
+                    <TextBlock x:Name="NetworkText" Text="0 Mbps" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Open Task Manager" Width="160" Height="34" Margin="0,0,8,0" Click="OpenTaskManager_Click"/>
+            <Button Content="Open Temp Folder" Width="140" Height="34" Margin="0,0,8,0" Click="OpenTempFolder_Click"/>
+            <Button Content="System Info" Width="110" Height="34" Click="SystemInfo_Click"/>
+            <TextBlock x:Name="StatusText" Foreground="#BFBFBF" Margin="16,8,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="#2A2A2A" CornerRadius="8" Padding="12">
+            <StackPanel>
+                <TextBlock Text="Live Monitor (demo)" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                <TextBlock Text="CPU" Foreground="#BFBFBF"/>
+                <ProgressBar x:Name="CpuBar" Height="18" Minimum="0" Maximum="100" Margin="0,4,0,10"/>
+                <TextBlock Text="RAM" Foreground="#BFBFBF"/>
+                <ProgressBar x:Name="RamBar" Height="18" Minimum="0" Maximum="100" Margin="0,4,0,10"/>
+                <TextBlock Text="Disk" Foreground="#BFBFBF"/>
+                <ProgressBar x:Name="DiskBar" Height="18" Minimum="0" Maximum="100"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

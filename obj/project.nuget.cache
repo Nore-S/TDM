@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "MEzV03u9h+E=",
+  "success": true,
+  "projectFilePath": "C:\\Program Files\\Utvikling\\TDM\\TDM.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.25\\microsoft.netcore.app.ref.8.0.25.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.25\\microsoft.windowsdesktop.app.ref.8.0.25.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.25\\microsoft.aspnetcore.app.ref.8.0.25.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.25\\microsoft.netcore.app.host.win-x64.8.0.25.nupkg.sha512"
+  ],
+  "logs": []
+}
