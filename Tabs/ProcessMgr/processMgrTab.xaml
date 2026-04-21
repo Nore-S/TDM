@@ -1,30 +1,294 @@
 <UserControl x:Class="TDM.Tabs.ProcessMgr.ProcessMgrTab"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="#1E1E1E">
-    <Grid Margin="10">
+             Background="#111317">
+
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="AccentStroke" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF8C00" Offset="0"/>
+            <GradientStop Color="#FF5500" Offset="0.5"/>
+            <GradientStop Color="#9A7A5A" Offset="1"/>
+        </LinearGradientBrush>
+
+        <Style x:Key="ProcSearchBox" TargetType="TextBox">
+            <Setter Property="Background" Value="#1D232B"/>
+            <Setter Property="Foreground" Value="#EAF3FF"/>
+            <Setter Property="CaretBrush" Value="#EDF4FF"/>
+            <Setter Property="BorderBrush" Value="#3C4656"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ProcToolbarBtn" TargetType="Button">
+            <Setter Property="Background" Value="#1D232B"/>
+            <Setter Property="Foreground" Value="#C09D7A"/>
+            <Setter Property="BorderBrush" Value="#3C4656"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <Border.Background>
+                                <SolidColorBrush Color="#1D232B"/>
+                            </Border.Background>
+                            <Border.BorderBrush>
+                                <SolidColorBrush Color="#3C4656"/>
+                            </Border.BorderBrush>
+                            <Border.BorderThickness>
+                                <Thickness>1</Thickness>
+                            </Border.BorderThickness>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background">
+                                    <Setter.Value><SolidColorBrush Color="#2A3445"/></Setter.Value>
+                                </Setter>
+                                <Setter Property="Foreground" Value="#EAF3FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bd"
+                                                            Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                            To="#FF8C00" Duration="0:0:0.04"/>
+                                            <ColorAnimation Storyboard.TargetName="Bd"
+                                                            Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                            To="#3C4656" Duration="0:0:0.6" BeginTime="0:0:0.04">
+                                                <ColorAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </ColorAnimation.EasingFunction>
+                                            </ColorAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ProcKillBtn" TargetType="Button" BasedOn="{StaticResource ProcToolbarBtn}">
+            <Setter Property="Foreground" Value="#FF6B6B"/>
+        </Style>
+
+        <Style x:Key="ProcListItemStyle" TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="#B0C4DE"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="0,0,0,1"
+                                Padding="0,2">
+                            <GridViewRowPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3D2A10"/>
+                                <Setter Property="Foreground" Value="#FFD4A0"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1A334455"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="True"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="#4D3515"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ProcColumnHeader" TargetType="GridViewColumnHeader">
+            <Setter Property="Background" Value="#1A1F28"/>
+            <Setter Property="Foreground" Value="#C09D7A"/>
+            <Setter Property="BorderBrush" Value="#2A3445"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+
+
+    </UserControl.Resources>
+
+    <Grid Margin="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <Button Content="Refresh" Width="100" Margin="0,0,8,0" Click="Refresh_Click"/>
-            <Button Content="End Selected" Width="120" Click="EndSelected_Click"/>
-        </StackPanel>
+        <!-- Title + System stats -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="⚡ Super Process Killer" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="CPU" FontSize="10" Foreground="#705830" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="PmCpuText" Text="0%" FontSize="11" Foreground="#FFB84C" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock Text="RAM" FontSize="10" Foreground="#705830" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="PmRamText" Text="0 GB" FontSize="11" Foreground="#FFB84C" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock Text="⏱" FontSize="10" Foreground="#705830" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock x:Name="PmUptimeText" Text="0m" FontSize="11" Foreground="#FFB84C" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
 
-        <ListView Grid.Row="1" x:Name="ProcessListView" Background="#1F1F1F" Foreground="White" BorderBrush="#4A4A4A">
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="Process" Width="360" DisplayMemberBinding="{Binding Name}"/>
-                    <GridViewColumn Header="PID" Width="90" DisplayMemberBinding="{Binding PID}"/>
-                    <GridViewColumn Header="Memory (MB)" Width="120" DisplayMemberBinding="{Binding MemoryMB}"/>
-                    <GridViewColumn Header="Start Time" Width="180" DisplayMemberBinding="{Binding StartTime}"/>
-                </GridView>
-            </ListView.View>
-        </ListView>
+        <!-- Search + toolbar -->
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-        <TextBlock Grid.Row="2" x:Name="StatusText" Foreground="#BFBFBF" Margin="0,8,0,0"/>
+            <Grid Grid.Column="0" Margin="0,0,8,0">
+                <TextBox x:Name="SearchBox"
+                         Style="{StaticResource ProcSearchBox}"
+                         Padding="8,6,24,6"
+                         TextChanged="SearchBox_TextChanged">
+                    <TextBox.ToolTip>Search by name, PID, path, or user</TextBox.ToolTip>
+                </TextBox>
+                <Button x:Name="SearchClearBtn" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Cursor="Hand" FontSize="11" Foreground="#6A7A8A" Background="Transparent"
+                        BorderThickness="0" Padding="6,4" Margin="0,0,6,0"
+                        Visibility="Collapsed" Click="ClearSearch_Click"/>
+            </Grid>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ToggleButton x:Name="MainOnlyToggle" Content="🏠  Main only"
+                              Click="MainOnlyToggle_Click"
+                              Margin="0,0,6,0" Padding="12,6" FontSize="12" Cursor="Hand"
+                              Background="#1D232B" Foreground="#C09D7A"
+                              BorderBrush="#3C4656" BorderThickness="1">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <Border.Background>
+                                    <SolidColorBrush Color="#1D232B"/>
+                                </Border.Background>
+                                <Border.BorderBrush>
+                                    <SolidColorBrush Color="#3C4656"/>
+                                </Border.BorderBrush>
+                                <Border.BorderThickness>
+                                    <Thickness>1</Thickness>
+                                </Border.BorderThickness>
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard x:Name="MainOnPulse">
+                                            <Storyboard>
+                                                <ColorAnimation Storyboard.TargetName="Bd"
+                                                                Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                                To="#FF8C00" Duration="0:0:0.06"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="MainOnPulse"/>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <ColorAnimation Storyboard.TargetName="Bd"
+                                                                Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                                To="#3C4656" Duration="0:0:0.4"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                    <Setter Property="Foreground" Value="#FF8C00"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background">
+                                        <Setter.Value><SolidColorBrush Color="#2A3445"/></Setter.Value>
+                                    </Setter>
+                                    <Setter Property="Foreground" Value="#EAF3FF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                    <ToggleButton.ToolTip>Show only main/root processes (hide child instances)</ToggleButton.ToolTip>
+                </ToggleButton>
+                <Button Content="⟳  Refresh" Style="{StaticResource ProcToolbarBtn}" Margin="0,0,6,0" Click="Refresh_Click"/>
+                <Button Content="💀  Kill Selected" Style="{StaticResource ProcKillBtn}" Click="KillSelected_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Process list -->
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <ListView x:Name="ProcessListView"
+                      Background="Transparent"
+                      Foreground="#B0C4DE"
+                      BorderThickness="0"
+                      FontSize="12"
+                      FontFamily="Cascadia Code, Consolas, monospace"
+                      ItemContainerStyle="{StaticResource ProcListItemStyle}"
+                      SelectionMode="Extended"
+                      GridViewColumnHeader.Click="ColumnHeader_Click"
+                      PreviewMouseRightButtonUp="ProcessListView_RightClick">
+                <ListView.View>
+                    <GridView ColumnHeaderContainerStyle="{StaticResource ProcColumnHeader}">
+                        <GridViewColumn Header="Process" Width="220">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="PID" Width="70" DisplayMemberBinding="{Binding PID}"/>
+                        <GridViewColumn Header="PPID" Width="70" DisplayMemberBinding="{Binding ParentPID}"/>
+                        <GridViewColumn Header="Mem (MB)" Width="90" DisplayMemberBinding="{Binding MemoryMB}"/>
+                        <GridViewColumn Header="User" Width="140" DisplayMemberBinding="{Binding User}"/>
+                        <GridViewColumn Header="Path" Width="300" DisplayMemberBinding="{Binding FilePath}"/>
+                        <GridViewColumn Header="Started" Width="150" DisplayMemberBinding="{Binding StartTime}"/>
+                    </GridView>
+                </ListView.View>
+
+            </ListView>
+        </Border>
+
+        <!-- Status bar -->
+        <Grid Grid.Row="3" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" Grid.Column="0" Foreground="#C09D7A" FontSize="12" VerticalAlignment="Center"/>
+            <TextBlock x:Name="CountText" Grid.Column="1" Foreground="#506880" FontSize="11" VerticalAlignment="Center"/>
+        </Grid>
     </Grid>
 </UserControl>

@@ -7,8 +7,14 @@
         xmlns:proc="clr-namespace:TDM.Tabs.ProcessMgr"
         xmlns:app="clr-namespace:TDM.Tabs.AppMgr"
         xmlns:scripts="clr-namespace:TDM.Tabs.Scripts"
+        xmlns:trans="clr-namespace:TDM.Tabs.Translator"
         xmlns:mon="clr-namespace:TDM.Tabs.SystemMonitor"
         xmlns:settings="clr-namespace:TDM.Tabs.Settings"
+        xmlns:device="clr-namespace:TDM.Tabs.DeviceManager"
+        xmlns:svc="clr-namespace:TDM.Tabs.ServiceMgr"
+        xmlns:startup="clr-namespace:TDM.Tabs.StartupApps"
+        xmlns:envtab="clr-namespace:TDM.Tabs.EnvVars"
+        xmlns:nettab="clr-namespace:TDM.Tabs.NetTools"
         Title="TDM - True Desktop Manager"
         Height="750"
         Width="1280"
@@ -18,6 +24,7 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
+        Icon="tdm.ico"
         Loaded="Window_Loaded"
         Closed="Window_Closed">
 
@@ -81,6 +88,104 @@
             <Setter Property="BorderBrush" Value="#3C4656"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Focusable="False"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Border"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="#3C4656"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="8,4,24,4">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Border" Property="BorderBrush" Value="#4CC2FF"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="8,4,24,4"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left"/>
+                            <Path x:Name="Arrow"
+                                  Data="M0,0 L4,4 L8,0"
+                                  Fill="#7A9DC0"
+                                  Stroke="#7A9DC0"
+                                  StrokeThickness="1"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"/>
+                            <Popup x:Name="PART_Popup"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   Placement="Bottom"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Slide">
+                                <Border x:Name="DropDownBorder"
+                                        Background="#1A1D22"
+                                        BorderBrush="#3C4656"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Margin="0,2,0,0"
+                                        Padding="2"
+                                        MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer CanContentScroll="True"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#EDF4FF"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}"
+                                Margin="1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#22446688"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#334CC2FF"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1A3C5A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style TargetType="TabControl">
@@ -218,65 +323,90 @@
             </Setter>
         </Style>
 
+        <ControlTemplate x:Key="VerticalScrollBarTemplate" TargetType="ScrollBar">
+            <Border CornerRadius="4" Background="#0A0D12" Margin="1,4" Width="8">
+                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageUpCommand"
+                                      Style="{StaticResource ScrollBarPageButtonStyle}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb>
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Border x:Name="ThumbBorder" CornerRadius="4" MinHeight="18"
+                                            Background="#3A4455">
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ThumbBorder" Property="Background" Value="#4E5B6E"/>
+                                        </Trigger>
+                                        <Trigger Property="IsDragging" Value="True">
+                                            <Setter TargetName="ThumbBorder" Property="Background" Value="#5F6E82"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageDownCommand"
+                                      Style="{StaticResource ScrollBarPageButtonStyle}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Border>
+        </ControlTemplate>
+
+        <ControlTemplate x:Key="HorizontalScrollBarTemplate" TargetType="ScrollBar">
+            <Border CornerRadius="4" Background="#0A0D12" Margin="4,1" Height="8">
+                <Track x:Name="PART_Track" IsDirectionReversed="False">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageLeftCommand"
+                                      Style="{StaticResource ScrollBarPageButtonStyle}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb>
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Border x:Name="ThumbBorder" CornerRadius="4" MinWidth="18"
+                                            Background="#3A4455">
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ThumbBorder" Property="Background" Value="#4E5B6E"/>
+                                        </Trigger>
+                                        <Trigger Property="IsDragging" Value="True">
+                                            <Setter TargetName="ThumbBorder" Property="Background" Value="#5F6E82"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageRightCommand"
+                                      Style="{StaticResource ScrollBarPageButtonStyle}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Border>
+        </ControlTemplate>
+
         <Style TargetType="ScrollBar">
-            <Setter Property="Width" Value="8"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollBar">
-                        <Border CornerRadius="4" Background="#0A0D12" Margin="1,4">
-                            <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="ScrollBar.PageUpCommand"
-                                                  Style="{StaticResource ScrollBarPageButtonStyle}"/>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb>
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Border x:Name="ThumbBorder" CornerRadius="4" MinHeight="18">
-                                                    <Border.Background>
-                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                            <GradientStop Color="#4CC2FF" Offset="0"/>
-                                                            <GradientStop Color="#2E4F8A" Offset="1"/>
-                                                        </LinearGradientBrush>
-                                                    </Border.Background>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbBorder" Property="Background">
-                                                            <Setter.Value>
-                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                    <GradientStop Color="#6ED4FF" Offset="0"/>
-                                                                    <GradientStop Color="#4070C0" Offset="1"/>
-                                                                </LinearGradientBrush>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </Trigger>
-                                                    <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbBorder" Property="Background">
-                                                            <Setter.Value>
-                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                                    <GradientStop Color="#8CE0FF" Offset="0"/>
-                                                                    <GradientStop Color="#5088D8" Offset="1"/>
-                                                                </LinearGradientBrush>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="ScrollBar.PageDownCommand"
-                                                  Style="{StaticResource ScrollBarPageButtonStyle}"/>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Width" Value="8"/>
+                    <Setter Property="Height" Value="Auto"/>
+                    <Setter Property="Template" Value="{StaticResource VerticalScrollBarTemplate}"/>
+                </Trigger>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="8"/>
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Template" Value="{StaticResource HorizontalScrollBarTemplate}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
@@ -311,18 +441,46 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock VerticalAlignment="Center"
-                           FontSize="40"
-                           FontWeight="SemiBold"
-                           Text="TDM - True Desktop Manager">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#4CC2FF" Offset="0"/>
-                            <GradientStop Color="#6A94FF" Offset="0.45"/>
-                            <GradientStop Color="#9A9A9A" Offset="1"/>
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock FontSize="22"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               Text="TDM - True Desktop Manager"
+                               VerticalAlignment="Center">
+                        <TextBlock.Foreground>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#4CC2FF" Offset="0"/>
+                                <GradientStop Color="#6A94FF" Offset="0.45"/>
+                                <GradientStop Color="#9A9A9A" Offset="1"/>
+                            </LinearGradientBrush>
+                        </TextBlock.Foreground>
+                    </TextBlock>
+
+                        <Border Margin="24,0,0,0" CornerRadius="6"
+                            Background="#0CFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                            Padding="8,2" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="CPU" FontSize="9.5" Foreground="#506880"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TitleCpuText" Text="0%" FontSize="10.5"
+                                       Foreground="#4CC2FF" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                       MinWidth="32" TextAlignment="Right"/>
+                            <TextBlock Text="RAM" FontSize="9.5" Foreground="#506880"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TitleRamText" Text="0 MB" FontSize="10.5"
+                                       Foreground="#4CC2FF" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                       MinWidth="46" TextAlignment="Right"/>
+                            <TextBlock Text="⏱" FontSize="9.5" Foreground="#506880"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TitleUptimeText" Text="0m" FontSize="10.5"
+                                       Foreground="#4CC2FF" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       MinWidth="66" TextAlignment="Right"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
                 <!-- Scrollable action history (not dropdown) -->
                 <Border Grid.Column="1"
@@ -347,26 +505,75 @@
                                  ScrollViewer.VerticalScrollBarVisibility="Hidden"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  PreviewMouseWheel="ActionListBox_PreviewMouseWheel"
-                                 SelectionChanged="ActionListBox_SelectionChanged"/>
+                                 SelectionChanged="ActionListBox_SelectionChanged">
+                            <ListBox.ContextMenu>
+                                <ContextMenu Background="#1A1D22" BorderBrush="#2E3D50" BorderThickness="1">
+                                    <MenuItem x:Name="CtxUndoBtn" Header="↩  Undo" Click="ActionsUndo_Click" Foreground="#EAF3FF"/>
+                                    <MenuItem x:Name="CtxRedoBtn" Header="↪  Redo" Click="ActionsRedo_Click" Foreground="#506880"/>
+                                    <Separator Background="#2A3445"/>
+                                    <MenuItem Header="📋  View all" Click="ViewAllActions_Click" Foreground="#EAF3FF"/>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
                             <Rectangle Width="1" Height="18" Fill="#2A3445" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                            <Button Height="24"
+                            <Button x:Name="ActionsMenuButton"
+                                    Height="24"
                                     Padding="8,3"
-                                    Content="↩ Undo"
+                                    Content="Actions ▾"
                                     FontSize="11"
                                     Foreground="#7A9DC0"
                                     Background="Transparent"
                                     BorderThickness="0"
-                                    Click="UndoAction_Click"/>
-                            <Button Height="24"
-                                    Padding="8,3"
-                                    Content="View all"
-                                    FontSize="11"
-                                    Foreground="#7A9DC0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Click="ViewAllActions_Click"/>
+                                    Click="ActionsMenuButton_Click"/>
+                            <Popup x:Name="ActionsPopup"
+                                   Placement="Bottom"
+                                   PlacementTarget="{Binding ElementName=ActionsMenuButton}"
+                                   AllowsTransparency="True"
+                                   PopupAnimation="Fade"
+                                   StaysOpen="False">
+                                <Border Background="#1A1D22"
+                                        BorderBrush="#2E3D50"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="4"
+                                        MinWidth="160">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="#000000" BlurRadius="16" Opacity="0.5" ShadowDepth="4"/>
+                                    </Border.Effect>
+                                    <StackPanel>
+                                        <Button x:Name="ActionsUndoBtn"
+                                                Content="↩  Undo"
+                                                FontSize="12"
+                                                Foreground="#EAF3FF"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="10,6"
+                                                Click="ActionsUndo_Click"/>
+                                        <Button x:Name="ActionsRedoBtn"
+                                                Content="↪  Redo"
+                                                FontSize="12"
+                                                Foreground="#506880"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="10,6"
+                                                IsEnabled="False"
+                                                Click="ActionsRedo_Click"/>
+                                        <Border Height="1" Background="#2A3445" Margin="4,2"/>
+                                        <Button Content="📋  View all"
+                                                FontSize="12"
+                                                Foreground="#EAF3FF"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="10,6"
+                                                Click="ViewAllActions_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -489,15 +696,40 @@
             </Rectangle.Fill>
         </Rectangle>
 
-        <Border Grid.Row="2" Margin="10" CornerRadius="16" Background="#1A1D22" BorderBrush="#2C3038" BorderThickness="1.2" Padding="8">
+        <Border x:Name="ContentBorder" Grid.Row="2" Margin="10" CornerRadius="16" Background="#1A1D22" BorderThickness="1.5" Padding="8">
+            <Border.BorderBrush>
+                <LinearGradientBrush x:Name="RainbowBorderBrush" StartPoint="0,0" EndPoint="1,1"
+                                     MappingMode="RelativeToBoundingBox">
+                    <GradientStop Color="#4CC2FF" Offset="0.00"/>
+                    <GradientStop Color="#57D9A3" Offset="0.08"/>
+                    <GradientStop Color="#FFB84C" Offset="0.15"/>
+                    <GradientStop Color="#8B67FF" Offset="0.23"/>
+                    <GradientStop Color="#FF6EA8" Offset="0.31"/>
+                    <GradientStop Color="#FFD166" Offset="0.38"/>
+                    <GradientStop Color="#00D4FF" Offset="0.46"/>
+                    <GradientStop Color="#A6A6A6" Offset="0.54"/>
+                    <GradientStop Color="#3F7BFF" Offset="0.62"/>
+                    <GradientStop Color="#FF8A65" Offset="0.69"/>
+                    <GradientStop Color="#9CCC65" Offset="0.77"/>
+                    <GradientStop Color="#C77DFF" Offset="0.85"/>
+                    <GradientStop Color="#2EC4B6" Offset="0.92"/>
+                    <GradientStop Color="#4CC2FF" Offset="1.00"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
             <TabControl x:Name="MainTabs" Background="#1A1D22">
                 <TabItem Header="Dashboard" BorderBrush="#4CC2FF"><dash:DashboardTab/></TabItem>
                 <TabItem Header="File Explorer" BorderBrush="#57D9A3"><filex:FileExplorerTab/></TabItem>
                 <TabItem Header="Process Manager" BorderBrush="#FFB84C"><proc:ProcessMgrTab/></TabItem>
-                <TabItem Header="Application Launcher" BorderBrush="#8B67FF"><app:AppMgrTab/></TabItem>
+                <TabItem Header="APP Manager" BorderBrush="#8B67FF"><app:AppMgrTab/></TabItem>
                 <TabItem Header="Scripts" BorderBrush="#FF6EA8"><scripts:ScriptsTab/></TabItem>
-                <TabItem Header="System Monitor" BorderBrush="#66D1FF"><mon:SystemMonitorTab/></TabItem>
+                <TabItem Header="Translator" BorderBrush="#FFD166"><trans:TranslatorTab/></TabItem>
+                <TabItem Header="System Monitor" BorderBrush="#00D4FF"><mon:SystemMonitorTab/></TabItem>
                 <TabItem Header="Settings" BorderBrush="#A6A6A6"><settings:SettingsTab/></TabItem>
+                <TabItem Header="Device Manager" BorderBrush="#3F7BFF"><device:DeviceManagerTab/></TabItem>
+                <TabItem Header="Service Manager" BorderBrush="#FF8A65"><svc:ServiceMgrTab/></TabItem>
+                <TabItem Header="Startup Apps" BorderBrush="#9CCC65"><startup:StartupAppsTab/></TabItem>
+                <TabItem Header="Env Vars" BorderBrush="#C77DFF"><envtab:EnvVarsTab/></TabItem>
+                <TabItem Header="Network Tools" BorderBrush="#2EC4B6"><nettab:NetToolsTab/></TabItem>
             </TabControl>
         </Border>
     </Grid>

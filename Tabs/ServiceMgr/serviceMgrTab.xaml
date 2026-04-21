@@ -1,0 +1,61 @@
+<UserControl x:Class="TDM.Tabs.ServiceMgr.ServiceMgrTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#111317">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Service Manager" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Start, stop and restart Windows services quickly." Foreground="#7AB0D0" FontSize="11" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="SearchBox" Grid.Column="0" Height="32" Margin="0,0,8,0"
+                     TextChanged="SearchBox_TextChanged"/>
+
+            <Button x:Name="RefreshBtn" Grid.Column="1" Content="Refresh" Width="90" Height="32"
+                    Margin="0,0,8,0" Click="RefreshBtn_Click"/>
+            <Button x:Name="StartBtn" Grid.Column="2" Content="Start" Width="80" Height="32"
+                    Margin="0,0,8,0" Click="StartBtn_Click"/>
+            <Button x:Name="StopBtn" Grid.Column="3" Content="Stop" Width="80" Height="32"
+                    Margin="0,0,8,0" Click="StopBtn_Click"/>
+            <Button x:Name="RestartBtn" Grid.Column="4" Content="Restart" Width="90" Height="32"
+                    Click="RestartBtn_Click"/>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <ListView x:Name="ServiceListView"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Foreground="#EAF3FF"
+                      FontSize="12"
+                      SelectionMode="Single">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Service Name" Width="220" DisplayMemberBinding="{Binding Name}"/>
+                        <GridViewColumn Header="Display Name" Width="340" DisplayMemberBinding="{Binding DisplayName}"/>
+                        <GridViewColumn Header="Status" Width="120" DisplayMemberBinding="{Binding Status}"/>
+                        <GridViewColumn Header="Can Stop" Width="100" DisplayMemberBinding="{Binding CanStop}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <TextBlock x:Name="StatusText" Grid.Row="3" Margin="0,8,0,0" Foreground="#7AB0D0" FontSize="12"/>
+    </Grid>
+</UserControl>

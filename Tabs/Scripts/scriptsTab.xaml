@@ -1,9 +1,19 @@
 <UserControl x:Class="TDM.Tabs.Scripts.ScriptsTab"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="#1E1E1E">
-    <Grid Margin="10">
+             Background="#111317">
+
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="AccentStroke" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#CC5888" Offset="0"/>
+            <GradientStop Color="#AA3868" Offset="0.5"/>
+            <GradientStop Color="#8A5A7A" Offset="1"/>
+        </LinearGradientBrush>
+    </UserControl.Resources>
+
+    <Grid Margin="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -11,41 +21,56 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <ComboBox x:Name="ScriptTypeCombo" Width="140" Height="32" Margin="0,0,8,0">
+        <!-- Title -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="📜 Scripts" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <ComboBox x:Name="ScriptTypeCombo" Width="140" Height="32" Margin="0,0,8,0"
+                      Background="#1D232B" Foreground="#C09DAA" BorderBrush="#3C4656">
                 <ComboBoxItem Content="PowerShell" IsSelected="True"/>
                 <ComboBoxItem Content="CMD"/>
             </ComboBox>
-            <Button x:Name="RunButton" Content="Run" Width="90" Margin="0,0,8,0" Click="RunButton_Click"/>
-            <Button Content="Clear Output" Width="110" Click="ClearOutput_Click"/>
+            <Button x:Name="RunButton" Content="▶  Run" Width="90" Margin="0,0,8,0" Click="RunButton_Click"
+                    Background="#1D232B" Foreground="#CC5888" BorderBrush="#3C4656" Cursor="Hand"/>
+            <Button Content="Clear Output" Width="110" Click="ClearOutput_Click"
+                    Background="#1D232B" Foreground="#C09DAA" BorderBrush="#3C4656" Cursor="Hand"/>
         </StackPanel>
 
-        <TextBox Grid.Row="1" x:Name="ScriptInputBox"
-                 AcceptsReturn="True"
-                 VerticalScrollBarVisibility="Auto"
-                 HorizontalScrollBarVisibility="Auto"
-                 FontFamily="Consolas"
-                 FontSize="14"
-                 TextWrapping="NoWrap"
-                 Background="#1F1F1F"
-                 Foreground="White"
-                 BorderBrush="#4A4A4A"
-                 Text="Write script here..."/>
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <TextBox x:Name="ScriptInputBox"
+                     AcceptsReturn="True"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     FontFamily="Cascadia Code, Consolas, monospace"
+                     FontSize="14"
+                     TextWrapping="NoWrap"
+                     Background="Transparent"
+                     Foreground="#EAF3FF"
+                     CaretBrush="#EAF3FF"
+                     BorderThickness="0"
+                     Padding="8"
+                     Text="Write script here..."/>
+        </Border>
 
-        <TextBlock Grid.Row="2" Text="Output" Foreground="White" Margin="0,10,0,6" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="3" Text="Output" Foreground="#C09DAA" Margin="0,10,0,6" FontWeight="SemiBold"/>
 
-        <TextBox Grid.Row="3" x:Name="ScriptOutputBox"
-                 IsReadOnly="True"
-                 AcceptsReturn="True"
-                 VerticalScrollBarVisibility="Auto"
-                 HorizontalScrollBarVisibility="Auto"
-                 FontFamily="Consolas"
-                 FontSize="13"
-                 TextWrapping="NoWrap"
-                 Background="#1F1F1F"
-                 Foreground="#DDDDDD"
-                 BorderBrush="#4A4A4A"/>
+        <Border Grid.Row="4" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <TextBox x:Name="ScriptOutputBox"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     FontFamily="Cascadia Code, Consolas, monospace"
+                     FontSize="13"
+                     TextWrapping="NoWrap"
+                     Background="Transparent"
+                     Foreground="#B0C4DE"
+                     BorderThickness="0"
+                     Padding="8"/>
+        </Border>
 
-        <TextBlock Grid.Row="4" x:Name="StatusText" Foreground="#BFBFBF" Margin="0,8,0,0"/>
+        <TextBlock Grid.Row="5" x:Name="StatusText" Foreground="#C09DAA" Margin="0,8,0,0"/>
     </Grid>
 </UserControl>

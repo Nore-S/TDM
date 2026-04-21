@@ -1,5 +1,5 @@
 ﻿TDM
-1.0.0.0
+
 
 winexe
 C#
@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
 
-81355265102
+142026583413
 
-19-139260723
-1981103527177
-MainWindow.xaml;Tabs\AppMgr\appMgrTab.xaml;Tabs\Dashboard\dashboardTab.xaml;Tabs\FileExplorer\fileExplorerTab.xaml;Tabs\ProcessMgr\processMgrTab.xaml;Tabs\Scripts\scriptsTab.xaml;Tabs\Settings\settingsTab.xaml;Tabs\SystemMonitor\systemMonitorTab.xaml;
+26-1527576048
+201963570661
+MainWindow.xaml;Tabs\AppMgr\appMgrTab.xaml;Tabs\Dashboard\dashboardTab.xaml;Tabs\DeviceManager\deviceManagerTab.xaml;Tabs\EnvVars\envVarsTab.xaml;Tabs\FileExplorer\fileExplorerTab.xaml;Tabs\NetTools\netToolsTab.xaml;Tabs\ProcessMgr\processMgrTab.xaml;Tabs\Scripts\scriptsTab.xaml;Tabs\ServiceMgr\serviceMgrTab.xaml;Tabs\Settings\settingsTab.xaml;Tabs\StartupApps\startupAppsTab.xaml;Tabs\SystemMonitor\systemMonitorTab.xaml;Tabs\Translator\translatorTab.xaml;
 
-True
+False
 

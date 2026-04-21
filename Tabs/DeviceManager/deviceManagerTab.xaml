@@ -1,0 +1,59 @@
+<UserControl x:Class="TDM.Tabs.DeviceManager.DeviceManagerTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#111317">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Device Manager" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Browse hardware devices without opening external tools." Foreground="#7AB0D0" FontSize="11" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="SearchBox" Grid.Column="0" Height="32" Margin="0,0,8,0"
+                     TextChanged="SearchBox_TextChanged"/>
+
+            <Button x:Name="RefreshBtn" Grid.Column="1" Content="Refresh" Width="90" Height="32"
+                    Margin="0,0,8,0" Click="RefreshBtn_Click"/>
+            <Button x:Name="CopyIdBtn" Grid.Column="2" Content="Copy Device ID" Width="120" Height="32"
+                    Margin="0,0,8,0" Click="CopyIdBtn_Click"/>
+            <Button x:Name="OpenDeviceManagerBtn" Grid.Column="3" Content="Open Classic" Width="110" Height="32"
+                    Click="OpenDeviceManagerBtn_Click"/>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <ListView x:Name="DeviceListView"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Foreground="#EAF3FF"
+                      FontSize="12"
+                      SelectionMode="Single">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Name" Width="280" DisplayMemberBinding="{Binding Name}"/>
+                        <GridViewColumn Header="Class" Width="130" DisplayMemberBinding="{Binding Class}"/>
+                        <GridViewColumn Header="Status" Width="100" DisplayMemberBinding="{Binding Status}"/>
+                        <GridViewColumn Header="Manufacturer" Width="170" DisplayMemberBinding="{Binding Manufacturer}"/>
+                        <GridViewColumn Header="Device ID" Width="430" DisplayMemberBinding="{Binding DeviceId}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <TextBlock x:Name="StatusText" Grid.Row="3" Margin="0,8,0,0" Foreground="#7AB0D0" FontSize="12"/>
+    </Grid>
+</UserControl>

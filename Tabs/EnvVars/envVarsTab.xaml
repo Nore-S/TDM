@@ -1,0 +1,78 @@
+<UserControl x:Class="TDM.Tabs.EnvVars.EnvVarsTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#111317">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Environment Variables" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="View and edit user environment variables quickly." Foreground="#7AB0D0" FontSize="11" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="SearchBox" Grid.Column="0" Height="32" Margin="0,0,8,0"
+                     TextChanged="SearchBox_TextChanged"/>
+            <Button x:Name="RefreshBtn" Grid.Column="1" Content="Refresh" Width="90" Height="32"
+                    Click="RefreshBtn_Click"/>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="190"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="Name" Foreground="#7AB0D0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="VarNameBox" Grid.Column="1" Height="32" Margin="0,0,12,0"/>
+
+                <TextBlock Grid.Column="2" Text="Value" Foreground="#7AB0D0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="VarValueBox" Grid.Column="3" Height="32" Margin="0,0,12,0"/>
+
+                <Button Grid.Column="4" Content="Set User Var" Width="100" Height="32" Margin="0,0,8,0"
+                        Click="SetUserVarBtn_Click"/>
+                <Button Grid.Column="5" Content="Delete User Var" Width="120" Height="32" Margin="0,0,8,0"
+                        Click="DeleteSelectedBtn_Click"/>
+                <Button Grid.Column="6" Content="Copy Value" Width="90" Height="32" Click="CopyValueBtn_Click"/>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <ListView x:Name="EnvListView"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Foreground="#EAF3FF"
+                      FontSize="12"
+                      SelectionMode="Single"
+                      SelectionChanged="EnvListView_SelectionChanged">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Name" Width="220" DisplayMemberBinding="{Binding Name}"/>
+                        <GridViewColumn Header="Value" Width="560" DisplayMemberBinding="{Binding Value}"/>
+                        <GridViewColumn Header="Scope" Width="100" DisplayMemberBinding="{Binding Scope}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <TextBlock x:Name="StatusText" Grid.Row="4" Margin="0,8,0,0" Foreground="#7AB0D0" FontSize="12"/>
+    </Grid>
+</UserControl>

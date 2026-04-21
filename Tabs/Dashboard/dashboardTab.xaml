@@ -1,58 +1,188 @@
 <UserControl x:Class="TDM.Tabs.Dashboard.DashboardTab"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="#1E1E1E">
-    <Grid Margin="10">
+             Background="#111317">
+
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="AccentStroke" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4CC2FF" Offset="0"/>
+            <GradientStop Color="#2A8FCC" Offset="0.5"/>
+            <GradientStop Color="#5A8AAA" Offset="1"/>
+        </LinearGradientBrush>
+    </UserControl.Resources>
+
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10">
-            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="CPU Usage" Foreground="#BFBFBF"/>
-                    <TextBlock x:Name="CpuUsageText" Text="0%" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
-                </StackPanel>
-            </Border>
-            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="RAM Usage" Foreground="#BFBFBF"/>
-                    <TextBlock x:Name="RamUsageText" Text="0 GB" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
-                </StackPanel>
-            </Border>
-            <Border Background="#2A2A2A" CornerRadius="8" Padding="12" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="Disk Usage" Foreground="#BFBFBF"/>
-                    <TextBlock x:Name="DiskUsageText" Text="0 GB" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
-                </StackPanel>
-            </Border>
-            <Border Background="#2A2A2A" CornerRadius="8" Padding="12">
-                <StackPanel>
-                    <TextBlock Text="Network" Foreground="#BFBFBF"/>
-                    <TextBlock x:Name="NetworkText" Text="0 Mbps" Foreground="#4CC2FF" FontSize="24" FontWeight="Bold"/>
-                </StackPanel>
-            </Border>
-        </UniformGrid>
-
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-            <Button Content="Open Task Manager" Width="160" Height="34" Margin="0,0,8,0" Click="OpenTaskManager_Click"/>
-            <Button Content="Open Temp Folder" Width="140" Height="34" Margin="0,0,8,0" Click="OpenTempFolder_Click"/>
-            <Button Content="System Info" Width="110" Height="34" Click="SystemInfo_Click"/>
-            <TextBlock x:Name="StatusText" Foreground="#BFBFBF" Margin="16,8,0,0"/>
+        <!-- Title -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="📊 Dashboard" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
         </StackPanel>
 
-        <Border Grid.Row="2" Background="#2A2A2A" CornerRadius="8" Padding="12">
+        <!-- Metric Cards (CPU, RAM, Network, Uptime) with PM accent -->
+        <Border Grid.Row="1" Background="#1A1F28" BorderThickness="2,0,0,0" BorderBrush="#FFB84C" CornerRadius="8" Padding="12" Margin="0,0,0,10">
             <StackPanel>
-                <TextBlock Text="Live Monitor (demo)" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                <TextBlock Text="CPU" Foreground="#BFBFBF"/>
-                <ProgressBar x:Name="CpuBar" Height="18" Minimum="0" Maximum="100" Margin="0,4,0,10"/>
-                <TextBlock Text="RAM" Foreground="#BFBFBF"/>
-                <ProgressBar x:Name="RamBar" Height="18" Minimum="0" Maximum="100" Margin="0,4,0,10"/>
-                <TextBlock Text="Disk" Foreground="#BFBFBF"/>
-                <ProgressBar x:Name="DiskBar" Height="18" Minimum="0" Maximum="100"/>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="System Overview" Foreground="#EAF3FF" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="NavProcessMgr" Grid.Column="1" Background="#2A2218" BorderBrush="#FFB84C" BorderThickness="1"
+                            CornerRadius="10" Padding="8,3" Cursor="Hand" MouseLeftButtonUp="NavProcessMgr_Click"
+                            ToolTip="Open Process Manager">
+                        <TextBlock Text="⚡ Process Manager →" Foreground="#FFB84C" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </Grid>
+                <UniformGrid Columns="4">
+                    <Border Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="CPU Usage" Foreground="#FFD9A3"/>
+                            <TextBlock x:Name="CpuUsageText" Text="0%" Foreground="#FFB84C" FontSize="24" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="RAM Usage" Foreground="#FFD9A3"/>
+                            <TextBlock x:Name="RamUsageText" Text="0 GB" Foreground="#FFB84C" FontSize="24" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="Network" Foreground="#FFD9A3"/>
+                            <TextBlock x:Name="NetworkText" Text="0 Mbps" Foreground="#FFB84C" FontSize="24" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="Uptime" Foreground="#FFD9A3"/>
+                            <TextBlock x:Name="UptimeCardText" Text="0m" Foreground="#FFB84C" FontSize="24" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
             </StackPanel>
         </Border>
+
+        <!-- Disk Overview with FE accent -->
+        <Border Grid.Row="2" Background="#1A1F28" BorderThickness="2,0,0,0" BorderBrush="#57D9A3" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Disk Overview" Foreground="#EAF3FF" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="NavFileExplorer" Grid.Column="1" Background="#1A2A22" BorderBrush="#57D9A3" BorderThickness="1"
+                            CornerRadius="10" Padding="8,3" Cursor="Hand" MouseLeftButtonUp="NavFileExplorer_Click"
+                            ToolTip="Open File Explorer">
+                        <TextBlock Text="📂 File Explorer →" Foreground="#57D9A3" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </Grid>
+                <StackPanel x:Name="DiskPanel"/>
+            </StackPanel>
+        </Border>
+
+        <!-- App Manager overview -->
+        <Border Grid.Row="3" Background="#1A1F28" BorderBrush="#8B67FF" BorderThickness="2,0,0,0" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="App Manager" Foreground="#EAF3FF" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="NavAppMgr" Grid.Column="1" Background="#221A2E" BorderBrush="#8B67FF" BorderThickness="1"
+                            CornerRadius="10" Padding="8,3" Cursor="Hand" MouseLeftButtonUp="NavAppMgr_Click"
+                            ToolTip="Open APP Manager">
+                        <TextBlock Text="🧩 APP Manager →" Foreground="#8B67FF" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Background="#1E2530" BorderBrush="#3E2E6B" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="Most Used Apps" Foreground="#CDB8FF" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <ListBox x:Name="MostUsedAppsList" Background="Transparent" BorderThickness="0" Foreground="#EAF3FF"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="0,0,0,6"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="#E8DFFF" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding MetaText}" Foreground="#A88AEF" Margin="10,0,0,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="MostUsedEmptyText" Text="No usage data yet. Launch apps from APP Manager to build this list."
+                                       Foreground="#9A8DBB" FontSize="11" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Background="#1E2530" BorderBrush="#3E2E6B" BorderThickness="1" CornerRadius="8" Padding="10" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Favorites" Foreground="#CDB8FF" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <ListBox x:Name="FavoriteAppsList" Background="Transparent" BorderThickness="0" Foreground="#EAF3FF"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="0,0,0,6"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="#E8DFFF" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding MetaText}" Foreground="#A88AEF" Margin="10,0,0,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="FavoritesEmptyText" Text="No favorites yet. Add apps to the Favorites section in APP Manager."
+                                       Foreground="#9A8DBB" FontSize="11" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Open Task Manager" Width="160" Height="34" Margin="0,0,8,0" Click="OpenTaskManager_Click"
+                    Background="#1D232B" Foreground="#FFB84C" BorderBrush="#FFB84C" Cursor="Hand"/>
+            <Button Content="Open Temp Folder" Width="140" Height="34" Margin="0,0,8,0" Click="OpenTempFolder_Click"
+                    Background="#1D232B" Foreground="#57D9A3" BorderBrush="#57D9A3" Cursor="Hand"/>
+            <Button Content="System Info" Width="110" Height="34" Click="SystemInfo_Click"
+                    Background="#1D232B" Foreground="#00D4FF" BorderBrush="#00D4FF" Cursor="Hand"/>
+            <TextBlock x:Name="StatusText" Foreground="#AFC8E4" Margin="16,8,0,0"/>
+        </StackPanel>
     </Grid>
 </UserControl>

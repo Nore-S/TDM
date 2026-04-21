@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -16,6 +16,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using TDM.Services;
 
@@ -23,11 +24,11 @@ namespace TDM.Tabs.AppMgr
 {
     public partial class AppMgrTab : UserControl
     {
-        // ── Constants ────────────────────────────────────────────────────────
+        // -- Constants --------------------------------------------------------
         private const int IconViewCap = 250;
         private const int IconBatchSize = 30;
 
-        // ── State ────────────────────────────────────────────────────────────
+        // -- State ------------------------------------------------------------
         private bool _iconMode;
         private bool _alwaysAdmin;
         private bool _hideShortcuts = true;
@@ -37,10 +38,13 @@ namespace TDM.Tabs.AppMgr
         };
 
         private readonly List<AppEntry> _master = new();
-        private readonly ObservableCollection<AppEntry> _filtered = new();
-        private readonly ObservableCollection<AppEntry> _iconItems = new();
+        private ObservableCollection<AppEntry> _filtered = new();
+        private ObservableCollection<AppEntry> _iconItems = new();
         private readonly List<AppSection> _sections = new();
         private readonly Dictionary<AppSection, SectionUiRefs> _ui = new();
+
+        // Cached style for popup menu buttons (avoids repeated TryFindResource)
+        private Style? _dropdownMenuItemStyle;
         private readonly Dictionary<string, string> _definitionOverrides = new(
             StringComparer.OrdinalIgnoreCase
         );
@@ -63,14 +67,39 @@ namespace TDM.Tabs.AppMgr
         private CancellationTokenSource? _cts;
         private System.Windows.Threading.DispatcherTimer? _searchDebounce;
 
-        // ── Paths ─────────────────────────────────────────────────────────────
+        // -- Auto-fill tile width ----------------------------------------------
+        public static readonly DependencyProperty TileWidthProperty = DependencyProperty.Register(
+            nameof(TileWidth),
+            typeof(double),
+            typeof(AppMgrTab),
+            new PropertyMetadata(142.0)
+        );
+
+        public double TileWidth
+        {
+            get => (double)GetValue(TileWidthProperty);
+            set => SetValue(TileWidthProperty, value);
+        }
+
+        private void AllProgramsIconList_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            const double tileMargin = 6; // 3 margin each side
+            const double minTileWidth = 120;
+            double available = e.NewSize.Width - 20; // leave a little for scrollbar
+            if (available < minTileWidth + tileMargin)
+                return;
+            int cols = Math.Max(1, (int)(available / (minTileWidth + tileMargin)));
+            TileWidth = Math.Floor(available / cols) - tileMargin;
+        }
+
+        // -- Paths -------------------------------------------------------------
         private static readonly string DataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "TDM"
         );
         private static readonly string StateFile = Path.Combine(DataDir, "appmgr_state.json");
 
-        // ── Sub-tab navigation for mouse 4/5 ────────────────────────────────
+        // -- Sub-tab navigation for mouse 4/5 --------------------------------
         public int SubTabIndex
         {
             get => AppTabs.SelectedIndex;
@@ -82,7 +111,7 @@ namespace TDM.Tabs.AppMgr
         }
         public event EventHandler? SubTabChanged;
 
-        // ── Constructor ───────────────────────────────────────────────────────
+        // -- Constructor -------------------------------------------------------
         public AppMgrTab()
         {
             InitializeComponent();
@@ -110,10 +139,66 @@ namespace TDM.Tabs.AppMgr
             {
                 RefreshInstalledApps();
                 UpdateHideToggleLabel();
+
+                // Cache the popup style once
+                _dropdownMenuItemStyle = TryFindResource("DropdownMenuItemButtonStyle") as Style;
+
+                // Pre-warm WPF popup pipeline: force JIT + template + measure/arrange
+                // so first right-click popup appears instantly
+                Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Background,
+                    () =>
+                    {
+                        var stack = new StackPanel
+                        {
+                            Background = new SolidColorBrush(Color.FromArgb(255, 22, 32, 43)),
+                        };
+                        for (int i = 0; i < 6; i++)
+                        {
+                            var btn = new Button
+                            {
+                                Content = "warmup",
+                                Style = _dropdownMenuItemStyle,
+                                IsEnabled = i % 2 == 0,
+                            };
+                            btn.ApplyTemplate();
+                            stack.Children.Add(btn);
+                        }
+                        var sep = new Border
+                        {
+                            Height = 1,
+                            Background = Brushes.Transparent,
+                            Margin = new Thickness(4, 2, 4, 2),
+                        };
+                        stack.Children.Add(sep);
+                        var border = new Border
+                        {
+                            Background = stack.Background,
+                            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 139, 103, 255)),
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(4),
+                            Padding = new Thickness(2),
+                            Child = stack,
+                        };
+                        var popup = new Popup
+                        {
+                            PlacementTarget = this,
+                            Placement = PlacementMode.Absolute,
+                            HorizontalOffset = -9999,
+                            VerticalOffset = -9999,
+                            AllowsTransparency = true,
+                            Child = border,
+                        };
+                        popup.IsOpen = true;
+                        border.Measure(new Size(300, 400));
+                        border.Arrange(new Rect(0, 0, 300, 400));
+                        popup.IsOpen = false;
+                    }
+                );
             };
         }
 
-        // ── View mode ─────────────────────────────────────────────────────────
+        // -- View mode ---------------------------------------------------------
         private void ListViewToggle_Click(object sender, RoutedEventArgs e)
         {
             ListViewToggle.IsChecked = true;
@@ -163,7 +248,7 @@ namespace TDM.Tabs.AppMgr
                 new TextBlock
                 {
                     Text = "Hide types",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF)),
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(10, 6, 10, 4),
@@ -174,14 +259,14 @@ namespace TDM.Tabs.AppMgr
                 new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(60, 0x4C, 0xC2, 0xFF)),
+                    Background = new SolidColorBrush(Color.FromArgb(60, 0x8B, 0x67, 0xFF)),
                     Margin = new Thickness(4, 2, 4, 2),
                 }
             );
 
-            var accentBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
-            var normalBrush = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0));
-            var btnStyle = TryFindResource("DropdownMenuItemButtonStyle") as Style;
+            var accentBrush = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF));
+            var normalBrush = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0));
+            var btnStyle = _dropdownMenuItemStyle;
 
             string[] types =
             {
@@ -306,7 +391,7 @@ namespace TDM.Tabs.AppMgr
             return AllProgramsListView.SelectedItems.Cast<AppEntry>().ToList();
         }
 
-        // ── Icon view: batched async loading ──────────────────────────────────
+        // -- Icon view: batched async loading ----------------------------------
         private async Task RebuildIconViewAsync()
         {
             CancelBg();
@@ -318,7 +403,7 @@ namespace TDM.Tabs.AppMgr
 
             IconStatusText.Text =
                 total > IconViewCap
-                    ? $"Showing first {IconViewCap} of {total} — use search to narrow"
+                    ? $"Showing first {IconViewCap} of {total} � use search to narrow"
                     : $"{total} items";
 
             // Batch replace: detach/re-attach to avoid per-item layout
@@ -357,7 +442,7 @@ namespace TDM.Tabs.AppMgr
                                 TryLoadIcon(entry.LaunchPath)
                                 ?? GeneratePlaceholderIcon(entry.Name);
 
-                            // BitmapSource is Frozen → thread-safe to pass across threads
+                            // BitmapSource is Frozen ? thread-safe to pass across threads
                             Dispatcher.BeginInvoke(() =>
                             {
                                 if (!ct.IsCancellationRequested)
@@ -380,7 +465,7 @@ namespace TDM.Tabs.AppMgr
             _cts = null;
         }
 
-        // ── Toolbar: section management ───────────────────────────────────────
+        // -- Toolbar: section management ---------------------------------------
         private void AlwaysAdminToggle_Changed(object sender, RoutedEventArgs e)
         {
             _alwaysAdmin = AlwaysAdminToggle.IsChecked == true;
@@ -462,12 +547,17 @@ namespace TDM.Tabs.AppMgr
             SetStatus("Section deleted.");
         }
 
-        // ── All Programs handlers ─────────────────────────────────────────────
+        // -- All Programs handlers ---------------------------------------------
         private void RefreshInstalledApps_Click(object sender, RoutedEventArgs e) =>
             RefreshInstalledApps();
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (AppSearchClearBtn != null)
+                AppSearchClearBtn.Visibility = string.IsNullOrEmpty(SearchBox.Text)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+
             // Debounce: wait 150ms after last keystroke before filtering
             if (_searchDebounce == null)
             {
@@ -483,6 +573,12 @@ namespace TDM.Tabs.AppMgr
             }
             _searchDebounce.Stop();
             _searchDebounce.Start();
+        }
+
+        private void ClearAppSearch_Click(object sender, RoutedEventArgs e)
+        {
+            SearchBox.Clear();
+            SearchBox.Focus();
         }
 
         private void AllProgramsListView_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -522,6 +618,46 @@ namespace TDM.Tabs.AppMgr
             }
         }
 
+        // ── Shared menu helpers (delegates to MenuHelper) ───────────────────
+        private static readonly Brush _menuAccent = new SolidColorBrush(
+            Color.FromRgb(0x8B, 0x67, 0xFF)
+        );
+        private static readonly Brush _menuText = MenuHelper.Text;
+        private static readonly Brush _menuGreen = MenuHelper.Green;
+        private static readonly Brush _menuRed = MenuHelper.Red;
+        private static readonly Brush _menuOrange = MenuHelper.Orange;
+        private static readonly Brush _menuBlue = MenuHelper.Blue;
+        private static readonly Brush _menuBg = MenuHelper.Bg;
+
+        private static MenuItem MakeItem(
+            string header,
+            Brush fg,
+            Brush bg,
+            Action? click = null,
+            bool enabled = true
+        ) => MenuHelper.MakeItem(header, fg, click, enabled);
+
+        private static MenuItem MakeCategory(string header, Brush bg) =>
+            MenuHelper.MakeCategory(header, _menuAccent);
+
+        private static Separator MakeSep() => MenuHelper.MakeSep();
+
+        private static ContextMenu MakeContextMenu() => MenuHelper.MakeMenu();
+
+        private static void StyleMenuRecursive(MenuItem mi) { }
+
+        private static void StyleContextMenu(ContextMenu cm) { }
+
+        private static Button MakeQuickButton(
+            string icon,
+            string tooltip,
+            Brush fg,
+            ContextMenu cm,
+            Action click
+        ) => MenuHelper.MakeQuickBtn(icon, tooltip, fg, cm, click);
+
+        private static MenuItem MakeQuickBar(StackPanel panel) => MenuHelper.MakeQuickBar(panel);
+
         private void OpenTileActionsPopup(AppEntry app, UIElement placementTarget)
         {
             // Gather all selected; ensure the right-clicked app is included
@@ -533,189 +669,346 @@ namespace TDM.Tabs.AppMgr
 
             AppUsageService.RecordInteraction(app.Name, app.LaunchPath);
 
-            var popup = new Popup
-            {
-                PlacementTarget = placementTarget,
-                Placement = PlacementMode.MousePoint,
-                AllowsTransparency = true,
-                StaysOpen = false,
-            };
+            var cm = MakeContextMenu();
 
-            var stack = new StackPanel
+            if (isBulk)
             {
-                Background = new SolidColorBrush(Color.FromArgb(255, 22, 32, 43)),
-            };
-
-            var border = new Border
+                // Bulk header
+                var header = MakeItem($"{apps.Count} apps selected", _menuAccent, _menuBg);
+                header.IsEnabled = false;
+                cm.Items.Add(header);
+                cm.Items.Add(MakeSep());
+            }
+            else
             {
-                Background = new SolidColorBrush(Color.FromArgb(255, 22, 32, 43)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 76, 194, 255)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(2),
-                Child = stack,
-            };
+                // ── Open ► ──
+                var openCat = MakeCategory("Open", _menuBg);
+                StyleMenuRecursive(openCat);
+                openCat.Items.Add(MakeItem("▶  Launch", _menuGreen, _menuBg, () => LaunchApp(app)));
+                openCat.Items.Add(
+                    MakeItem(
+                        "📂  Open file location",
+                        _menuGreen,
+                        _menuBg,
+                        () => OpenFileLocation(app)
+                    )
+                );
+                cm.Items.Add(openCat);
 
-            popup.Child = border;
+                // ── Process ► ──
+                var procName = System.IO.Path.GetFileNameWithoutExtension(app.LaunchPath);
+                var processCat = MakeCategory("Process", _menuBg);
+                StyleMenuRecursive(processCat);
 
-            void AddItem(string header, Action action, bool closeOnClick = true)
-            {
-                var btn_item = new Button
+                var showPM = MakeItem(
+                    "🔍  Show in Process Manager",
+                    _menuBlue,
+                    _menuBg,
+                    () =>
+                    {
+                        if (Application.Current.MainWindow is MainWindow mw)
+                            mw.NavigateToProcessMgr(procName);
+                    },
+                    enabled: false
+                );
+                var killProc = MakeItem(
+                    "💀  Kill Process",
+                    _menuRed,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        int killed = 0;
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill();
+                                killed++;
+                            }
+                            catch { }
+                        }
+                        SetStatus($"Killed {killed} instance(s) of {procName}.");
+                    },
+                    enabled: false
+                );
+                var killTree = MakeItem(
+                    "🌳  Kill Process Tree",
+                    _menuRed,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        int killed = 0;
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill(entireProcessTree: true);
+                                killed++;
+                            }
+                            catch { }
+                        }
+                        SetStatus($"Killed {killed} tree(s) of {procName}.");
+                    },
+                    enabled: false
+                );
+                var restartProc = MakeItem(
+                    "🔄  Restart Process",
+                    _menuOrange,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill();
+                            }
+                            catch { }
+                        }
+                        try
+                        {
+                            Process.Start(
+                                new ProcessStartInfo
+                                {
+                                    FileName = app.LaunchPath,
+                                    UseShellExecute = true,
+                                }
+                            );
+                            SetStatus($"Restarted {procName}.");
+                        }
+                        catch (Exception ex)
+                        {
+                            SetStatus($"Restart failed: {ex.Message}");
+                        }
+                    },
+                    enabled: false
+                );
+
+                processCat.Items.Add(showPM);
+                processCat.Items.Add(killProc);
+                processCat.Items.Add(killTree);
+                processCat.Items.Add(MakeSep());
+                processCat.Items.Add(restartProc);
+                cm.Items.Add(processCat);
+
+                // Async enable process items
+                if (!string.IsNullOrEmpty(procName))
                 {
-                    Content = header,
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                btn_item.Click += (_, _) =>
-                {
-                    action();
-                    if (closeOnClick)
-                        popup.IsOpen = false;
-                };
-                stack.Children.Add(btn_item);
+                    _ = Task.Run(() => Process.GetProcessesByName(procName).Length > 0)
+                        .ContinueWith(
+                            t =>
+                            {
+                                if (t.Result)
+                                {
+                                    showPM.IsEnabled = true;
+                                    killProc.IsEnabled = true;
+                                    killTree.IsEnabled = true;
+                                    restartProc.IsEnabled = true;
+                                }
+                            },
+                            TaskScheduler.FromCurrentSynchronizationContext()
+                        );
+                }
+
+                cm.Items.Add(MakeSep());
             }
 
-            void AddSeparator()
-            {
-                var sep = new Border
-                {
-                    Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(100, 76, 194, 255)),
-                    Margin = new Thickness(4, 2, 4, 2),
-                };
-                stack.Children.Add(sep);
-            }
+            // ── Manage ► ──
+            var manageCat = MakeCategory("Manage", _menuBg);
+            StyleMenuRecursive(manageCat);
 
-            void ShowSections()
+            if (_sections.Count > 0)
             {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-
+                var addToCat = MakeCategory("📌  Add to section", _menuBg);
+                addToCat.Foreground = _menuText;
+                addToCat.FontWeight = FontWeights.Normal;
+                StyleMenuRecursive(addToCat);
                 foreach (var sec in _sections)
                 {
                     var s = sec;
-                    AddItem(
-                        s.Name,
-                        () =>
-                        {
-                            int added = 0;
-                            foreach (var a in apps)
-                                if (AddToSection(a, s, save: false))
-                                    added++;
-                            if (added > 0)
+                    addToCat.Items.Add(
+                        MakeItem(
+                            s.Name,
+                            _menuText,
+                            _menuBg,
+                            () =>
                             {
-                                SaveState();
-                                SetStatus(
-                                    isBulk
-                                        ? $"Added {added} apps → '{s.Name}'."
-                                        : $"Added '{app.Name}' → '{s.Name}'."
-                                );
+                                int added = 0;
+                                foreach (var a in apps)
+                                    if (AddToSection(a, s, save: false))
+                                        added++;
+                                if (added > 0)
+                                {
+                                    SaveState();
+                                    SetStatus(
+                                        isBulk
+                                            ? $"Added {added} apps → '{s.Name}'."
+                                            : $"Added '{app.Name}' → '{s.Name}'."
+                                    );
+                                }
                             }
-                        }
+                        )
                     );
                 }
+                manageCat.Items.Add(addToCat);
+            }
+            else
+            {
+                manageCat.Items.Add(
+                    MakeItem("📌  Add to section", _menuText, _menuBg, enabled: false)
+                );
             }
 
-            void ShowDeleteMenu()
+            manageCat.Items.Add(
+                MakeItem(
+                    "🏷  Change definition...",
+                    _menuText,
+                    _menuBg,
+                    () =>
+                    {
+                        OpenDefinitionPopup(apps, placementTarget, () => { });
+                    }
+                )
+            );
+            cm.Items.Add(manageCat);
+
+            // ── Delete ► ──
+            var deleteCat = MakeCategory("Delete", _menuBg);
+            StyleMenuRecursive(deleteCat);
+            if (isBulk)
             {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-                if (isBulk)
-                {
-                    AddItem(
+                deleteCat.Items.Add(
+                    MakeItem(
                         $"🗑  Delete {apps.Count} source files",
+                        _menuRed,
+                        _menuBg,
                         () =>
                         {
                             foreach (var a in apps)
                                 DeleteSource(a);
                         }
-                    );
-                }
-                else
-                {
-                    AddItem("📄  Delete source file", () => DeleteSource(app));
-                    AddItem("📦  Delete application", () => DeleteApplication(app));
-                    AddItem("💣  Delete app + all related files", () => DeleteApplicationFull(app));
-                }
-            }
-
-            void ShowEditMenu()
-            {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-                AddItem(
-                    "🏷  Change definition...",
-                    () =>
-                    {
-                        // Keep the main popup open using StaysOpen temporarily
-                        popup.StaysOpen = true;
-                        OpenDefinitionPopup(apps, placementTarget, () => popup.StaysOpen = false);
-                    },
-                    closeOnClick: false
+                    )
                 );
             }
-
-            void ShowMainMenu()
+            else
             {
-                stack.Children.Clear();
+                deleteCat.Items.Add(
+                    MakeItem("📄  Delete source file", _menuRed, _menuBg, () => DeleteSource(app))
+                );
+                deleteCat.Items.Add(
+                    MakeItem(
+                        "📦  Delete application",
+                        _menuRed,
+                        _menuBg,
+                        () => DeleteApplication(app)
+                    )
+                );
+                deleteCat.Items.Add(
+                    MakeItem(
+                        "💣  Delete app + all related files",
+                        _menuRed,
+                        _menuBg,
+                        () => DeleteApplicationFull(app)
+                    )
+                );
+            }
+            cm.Items.Add(deleteCat);
 
-                if (isBulk)
+            cm.Items.Add(MakeSep());
+            cm.Items.Add(MakeItem("Refresh", _menuText, _menuBg, () => RefreshInstalledApps()));
+
+            StyleContextMenu(cm);
+
+            // ── Quick action icon bar ──
+            if (!isBulk)
+            {
+                var pName = System.IO.Path.GetFileNameWithoutExtension(app.LaunchPath);
+                var qPanel = new StackPanel
                 {
-                    stack.Children.Add(
-                        new TextBlock
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(4, 4, 4, 2),
+                };
+                qPanel.Children.Add(
+                    MakeQuickButton("\u25B6", "Launch", _menuGreen, cm, () => LaunchApp(app))
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDCC2",
+                        "Open location",
+                        _menuGreen,
+                        cm,
+                        () => OpenFileLocation(app)
+                    )
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDC80",
+                        "Kill",
+                        _menuRed,
+                        cm,
+                        () =>
                         {
-                            Text = $"{apps.Count} apps selected",
-                            Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
-                            FontSize = 11,
-                            Margin = new Thickness(12, 6, 12, 4),
+                            var procs = Process.GetProcessesByName(pName);
+                            int k = 0;
+                            foreach (var p in procs)
+                            {
+                                try
+                                {
+                                    p.Kill();
+                                    k++;
+                                }
+                                catch { }
+                            }
+                            SetStatus($"Killed {k} instance(s) of {pName}.");
                         }
-                    );
-                    AddSeparator();
-                }
-                else
-                {
-                    AddItem("▶  Launch", () => LaunchApp(app));
-                    AddItem("📂  Open file location", () => OpenFileLocation(app));
-                    AddSeparator();
-                }
-
-                var addToButton = new Button
-                {
-                    Content = _sections.Count > 0 ? "📌  Add to section  →" : "📌  Add to section",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                addToButton.Click += (_, _) =>
-                {
-                    if (_sections.Count > 0)
-                        ShowSections();
-                };
-                stack.Children.Add(addToButton);
-
-                AddSeparator();
-
-                var deleteButton = new Button
-                {
-                    Content = "🗑  Delete  →",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                deleteButton.Click += (_, _) => ShowDeleteMenu();
-                stack.Children.Add(deleteButton);
-
-                AddSeparator();
-
-                var editButton = new Button
-                {
-                    Content = "✏  Edit  →",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                editButton.Click += (_, _) => ShowEditMenu();
-                stack.Children.Add(editButton);
+                    )
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDD04",
+                        "Restart",
+                        _menuOrange,
+                        cm,
+                        () =>
+                        {
+                            var procs = Process.GetProcessesByName(pName);
+                            foreach (var p in procs)
+                            {
+                                try
+                                {
+                                    p.Kill();
+                                }
+                                catch { }
+                            }
+                            try
+                            {
+                                Process.Start(
+                                    new ProcessStartInfo
+                                    {
+                                        FileName = app.LaunchPath,
+                                        UseShellExecute = true,
+                                    }
+                                );
+                                SetStatus($"Restarted {pName}.");
+                            }
+                            catch (Exception ex)
+                            {
+                                SetStatus($"Restart failed: {ex.Message}");
+                            }
+                        }
+                    )
+                );
+                cm.Items.Insert(0, MakeQuickBar(qPanel));
+                cm.Items.Insert(1, MakeSep());
             }
 
-            ShowMainMenu();
-            popup.IsOpen = true;
+            cm.PlacementTarget = placementTarget;
+            cm.Placement = PlacementMode.MousePoint;
+            cm.IsOpen = true;
         }
 
         private void AllLaunchSelected_Click(object sender, RoutedEventArgs e)
@@ -751,39 +1044,13 @@ namespace TDM.Tabs.AppMgr
             DeleteSource(app);
         }
 
-        private void AllCtxLaunch_Click(object sender, RoutedEventArgs e)
+        private void AllProgramsListView_RightClick(object sender, MouseButtonEventArgs e)
         {
             if (AllProgramsListView.SelectedItem is AppEntry app)
-                LaunchApp(app);
-        }
-
-        private void AllCtxLaunchAdmin_Click(object sender, RoutedEventArgs e)
-        {
-            if (AllProgramsListView.SelectedItem is AppEntry app)
-                LaunchApp(app);
-        }
-
-        private void AllCtxAddToSection_Click(object sender, RoutedEventArgs e)
-        {
-            var apps = AllProgramsListView.SelectedItems.Cast<AppEntry>().ToList();
-            if (apps.Count == 0 || _sections.Count == 0)
-                return;
-            var sec = CurrentSection ?? _sections[0];
-            int added = 0;
-            foreach (var a in apps)
-                if (AddToSection(a, sec, save: false))
-                    added++;
-            if (added > 0)
             {
-                SaveState();
-                SetStatus($"Added {added} app(s) → '{sec.Name}'.");
+                e.Handled = true;
+                OpenTileActionsPopup(app, AllProgramsListView);
             }
-        }
-
-        private void AllCtxDeleteSource_Click(object sender, RoutedEventArgs e)
-        {
-            if (AllProgramsListView.SelectedItem is AppEntry app)
-                DeleteSource(app);
         }
 
         private void AllCtxDefinition_Click(object sender, RoutedEventArgs e)
@@ -840,7 +1107,7 @@ namespace TDM.Tabs.AppMgr
                 new TextBlock
                 {
                     Text = isBulk ? $"Definition ({apps.Count} apps)" : "Definition",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF)),
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(10, 6, 10, 4),
@@ -851,7 +1118,7 @@ namespace TDM.Tabs.AppMgr
                 new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(60, 0x4C, 0xC2, 0xFF)),
+                    Background = new SolidColorBrush(Color.FromArgb(60, 0x8B, 0x67, 0xFF)),
                     Margin = new Thickness(4, 2, 4, 2),
                 }
             );
@@ -859,7 +1126,7 @@ namespace TDM.Tabs.AppMgr
             // Search box
             var searchBox = new TextBox
             {
-                Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0)),
                 Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1A, 0x25)),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x3D, 0x50)),
                 BorderThickness = new Thickness(1),
@@ -873,7 +1140,7 @@ namespace TDM.Tabs.AppMgr
             var searchPlaceholder = new TextBlock
             {
                 Text = "Search or type custom...",
-                Foreground = new SolidColorBrush(Color.FromArgb(100, 0x7A, 0x9D, 0xC0)),
+                Foreground = new SolidColorBrush(Color.FromArgb(100, 0x9D, 0x7A, 0xC0)),
                 FontSize = 12,
                 IsHitTestVisible = false,
                 Margin = new Thickness(11, 8, 4, 4),
@@ -889,12 +1156,12 @@ namespace TDM.Tabs.AppMgr
                 new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(40, 0x7A, 0x9D, 0xC0)),
+                    Background = new SolidColorBrush(Color.FromArgb(40, 0x9D, 0x7A, 0xC0)),
                     Margin = new Thickness(4, 2, 4, 2),
                 }
             );
 
-            // Items panel — will be rebuilt on search
+            // Items panel � will be rebuilt on search
             var itemsPanel = new StackPanel();
             outerStack.Children.Add(itemsPanel);
 
@@ -907,9 +1174,9 @@ namespace TDM.Tabs.AppMgr
                 ? apps.All(a => !_definitionOverrides.ContainsKey(OverrideKey(a)))
                 : !hasOverride;
 
-            var accentBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
-            var normalBrush = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0));
-            var btnStyle = TryFindResource("DropdownMenuItemButtonStyle") as Style;
+            var accentBrush = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF));
+            var normalBrush = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0));
+            var btnStyle = _dropdownMenuItemStyle;
 
             // Track visible buttons for Tab cycling
             var visibleButtons = new List<Button>();
@@ -996,7 +1263,7 @@ namespace TDM.Tabs.AppMgr
                 visibleButtons.Clear();
                 tabIndex = -1;
 
-                // Default — always shown unless filtered out
+                // Default � always shown unless filtered out
                 if ("default".Contains(filter, StringComparison.OrdinalIgnoreCase))
                 {
                     var defaultBtn = MakeDefButton("Default", noOverrides, ResetToDefault);
@@ -1007,7 +1274,7 @@ namespace TDM.Tabs.AppMgr
                         new Border
                         {
                             Height = 1,
-                            Background = new SolidColorBrush(Color.FromArgb(40, 0x7A, 0x9D, 0xC0)),
+                            Background = new SolidColorBrush(Color.FromArgb(40, 0x9D, 0x7A, 0xC0)),
                             Margin = new Thickness(4, 2, 4, 2),
                         }
                     );
@@ -1043,7 +1310,7 @@ namespace TDM.Tabs.AppMgr
                     );
             }
 
-            // Initial build — show all
+            // Initial build � show all
             RebuildItems("");
 
             // Search filtering
@@ -1104,7 +1371,7 @@ namespace TDM.Tabs.AppMgr
             );
         }
 
-        // ── Icon tile action dropdown ─────────────────────────────────────────────
+        // -- Icon tile action dropdown ---------------------------------------------
         private void TileActions_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button btn || btn.Tag is not AppEntry app)
@@ -1113,7 +1380,7 @@ namespace TDM.Tabs.AppMgr
             OpenTileActionsPopup(app, btn);
         }
 
-        // ── Section tabs ───────────────────────────────────────────────────────
+        // -- Section tabs -------------------------------------------------------
         private AppSection? CurrentSection => (AppTabs.SelectedItem as TabItem)?.Tag as AppSection;
 
         private void RenderSectionTabs(string? selectName = null)
@@ -1157,7 +1424,7 @@ namespace TDM.Tabs.AppMgr
             var refs = new SectionUiRefs { Tab = tab };
             refs.FilteredApps = new ObservableCollection<AppEntry>(section.Apps);
 
-            // ── Toolbar matching All Programs ──────────────────────────────────
+            // -- Toolbar matching All Programs ----------------------------------
             var bar = new Border
             {
                 Style = TryFindResourceAs<Style>("GlassPanelStyle"),
@@ -1168,7 +1435,7 @@ namespace TDM.Tabs.AppMgr
 
             var refreshBtn = new Button
             {
-                Content = "↻ Refresh",
+                Content = "? Refresh",
                 MinWidth = 85,
                 Height = 30,
                 Style = TryFindResourceAs<Style>("GlassActionButtonStyle"),
@@ -1183,7 +1450,7 @@ namespace TDM.Tabs.AppMgr
             var searchLabel = new TextBlock
             {
                 Text = "Search:",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 6, 4),
             };
@@ -1233,7 +1500,7 @@ namespace TDM.Tabs.AppMgr
             }
 
             var launchBtn = MakeBtn(
-                "▶ Launch",
+                "? Launch",
                 () =>
                 {
                     var app = SelectedIn(section);
@@ -1309,7 +1576,7 @@ namespace TDM.Tabs.AppMgr
                 new TextBlock
                 {
                     Text = "Sort:",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0)),
                     FontSize = 11,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 4, 4),
@@ -1338,7 +1605,7 @@ namespace TDM.Tabs.AppMgr
                 new TextBlock
                 {
                     Text = "Show:",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0)),
                     FontSize = 11,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 4, 4),
@@ -1400,7 +1667,7 @@ namespace TDM.Tabs.AppMgr
             Grid.SetRow(bar, 0);
             root.Children.Add(bar);
 
-            // ── Content border with list and icon views ─────────────────────────
+            // -- Content border with list and icon views -------------------------
             var contentBorder = new Border
             {
                 Style = TryFindResourceAs<Style>("GlassPanelStyle"),
@@ -1535,7 +1802,7 @@ namespace TDM.Tabs.AppMgr
             Grid.SetRow(contentBorder, 1);
             root.Children.Add(contentBorder);
 
-            // ── Hint ───────────────────────────────────────────────────────────
+            // -- Hint -----------------------------------------------------------
             var hint = new System.Windows.Controls.TextBlock
             {
                 Text = "Drop .exe / .lnk files here, or drag entries from 'All Programs'.",
@@ -1565,56 +1832,48 @@ namespace TDM.Tabs.AppMgr
                 VerticalAlignment = VerticalAlignment.Center,
             };
 
+        // Cached parsed templates � XamlReader.Parse is expensive, only do it once
+        private static ControlTemplate? _cachedHideToggleTemplate;
+        private static ControlTemplate? _cachedHideDropdownTemplate;
+        private static ControlTemplate? _cachedSortDescToggleTemplate;
+
         private static ControlTemplate BuildHideToggleTemplate(bool leftRounded)
         {
+            if (_cachedHideToggleTemplate != null)
+                return _cachedHideToggleTemplate;
             var xaml =
                 @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                          xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
                          TargetType='ToggleButton'>
                 <Border x:Name='Root' CornerRadius='10,0,0,10'
-                        Background='#1A2535' BorderBrush='#2E3D50'
-                        BorderThickness='1,1,0,1' Padding='8,4' MinWidth='150'>
-                    <StackPanel Orientation='Horizontal' VerticalAlignment='Center'>
-                        <Grid Width='28' Height='14' Margin='0,0,6,0'>
-                            <Border x:Name='Track' CornerRadius='7' BorderThickness='1'
-                                    Background='#2AFFFFFF' BorderBrush='#55B3B3B3'/>
-                            <Ellipse x:Name='Knob' Width='10' Height='10'
-                                     HorizontalAlignment='Left' Margin='2,0,0,0'
-                                     VerticalAlignment='Center' Fill='#DCE7F8'>
-                                <Ellipse.RenderTransform>
-                                    <TranslateTransform x:Name='KnobTranslate' X='0'/>
-                                </Ellipse.RenderTransform>
-                            </Ellipse>
-                        </Grid>
-                        <TextBlock x:Name='Label' Text='Hiding Shortcut'
-                                   FontSize='11' VerticalAlignment='Center' Foreground='#7A9DC0'/>
-                    </StackPanel>
+                        Padding='8,4' MinWidth='150'>
+                    <Border.Background>
+                        <SolidColorBrush Color='#1A2535'/>
+                    </Border.Background>
+                    <Border.BorderBrush>
+                        <SolidColorBrush Color='#2E3D50'/>
+                    </Border.BorderBrush>
+                    <Border.BorderThickness>
+                        <Thickness Left='1' Top='1' Right='0' Bottom='1'/>
+                    </Border.BorderThickness>
+                    <TextBlock x:Name='Label' Text='Hiding Shortcut'
+                               FontSize='11' VerticalAlignment='Center'>
+                        <TextBlock.Foreground>
+                            <SolidColorBrush Color='#9D7AC0'/>
+                        </TextBlock.Foreground>
+                    </TextBlock>
                 </Border>
                 <ControlTemplate.Triggers>
                     <Trigger Property='IsChecked' Value='True'>
                         <Trigger.EnterActions>
                             <BeginStoryboard x:Name='CheckedOn'>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName='KnobTranslate'
-                                                     Storyboard.TargetProperty='X'
-                                                     To='14' Duration='0:0:0.18'>
-                                        <DoubleAnimation.EasingFunction>
-                                            <CubicEase EasingMode='EaseInOut'/>
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
-                                    <ColorAnimation Storyboard.TargetName='Knob'
-                                                    Storyboard.TargetProperty='(Shape.Fill).(SolidColorBrush.Color)'
-                                                    To='#4CC2FF' Duration='0:0:0.15'/>
-                                    <ColorAnimation Storyboard.TargetName='Track'
-                                                    Storyboard.TargetProperty='(Border.Background).(SolidColorBrush.Color)'
-                                                    To='#334CC2FF' Duration='0:0:0.15'/>
-                                    <ColorAnimation Storyboard.TargetName='Track'
+                                    <ColorAnimation Storyboard.TargetName='Root'
                                                     Storyboard.TargetProperty='(Border.BorderBrush).(SolidColorBrush.Color)'
-                                                    To='#664CC2FF' Duration='0:0:0.15'/>
+                                                    To='#8B67FF' Duration='0:0:0.04'/>
                                     <ColorAnimation Storyboard.TargetName='Label'
                                                     Storyboard.TargetProperty='(TextBlock.Foreground).(SolidColorBrush.Color)'
-                                                    To='#4CC2FF' Duration='0:0:0.14'
-                                                    BeginTime='0:0:0.08'/>
+                                                    To='#8B67FF' Duration='0:0:0.14'/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </Trigger.EnterActions>
@@ -1622,26 +1881,16 @@ namespace TDM.Tabs.AppMgr
                             <StopStoryboard BeginStoryboardName='CheckedOn'/>
                             <BeginStoryboard>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName='KnobTranslate'
-                                                     Storyboard.TargetProperty='X'
-                                                     To='0' Duration='0:0:0.18'>
-                                        <DoubleAnimation.EasingFunction>
-                                            <CubicEase EasingMode='EaseInOut'/>
-                                        </DoubleAnimation.EasingFunction>
-                                    </DoubleAnimation>
+                                    <ColorAnimation Storyboard.TargetName='Root'
+                                                    Storyboard.TargetProperty='(Border.BorderBrush).(SolidColorBrush.Color)'
+                                                    To='#2E3D50' Duration='0:0:0.6'>
+                                        <ColorAnimation.EasingFunction>
+                                            <CubicEase EasingMode='EaseOut'/>
+                                        </ColorAnimation.EasingFunction>
+                                    </ColorAnimation>
                                     <ColorAnimation Storyboard.TargetName='Label'
                                                     Storyboard.TargetProperty='(TextBlock.Foreground).(SolidColorBrush.Color)'
-                                                    To='#7A9DC0' Duration='0:0:0.12'/>
-                                    <ColorAnimation Storyboard.TargetName='Track'
-                                                    Storyboard.TargetProperty='(Border.Background).(SolidColorBrush.Color)'
-                                                    To='#2AFFFFFF' Duration='0:0:0.12'/>
-                                    <ColorAnimation Storyboard.TargetName='Track'
-                                                    Storyboard.TargetProperty='(Border.BorderBrush).(SolidColorBrush.Color)'
-                                                    To='#55B3B3B3' Duration='0:0:0.12'/>
-                                    <ColorAnimation Storyboard.TargetName='Knob'
-                                                    Storyboard.TargetProperty='(Shape.Fill).(SolidColorBrush.Color)'
-                                                    To='#DCE7F8' Duration='0:0:0.15'
-                                                    BeginTime='0:0:0.06'/>
+                                                    To='#9D7AC0' Duration='0:0:0.4'/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </Trigger.ExitActions>
@@ -1651,11 +1900,15 @@ namespace TDM.Tabs.AppMgr
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>";
-            return (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+            _cachedHideToggleTemplate = (ControlTemplate)
+                System.Windows.Markup.XamlReader.Parse(xaml);
+            return _cachedHideToggleTemplate;
         }
 
         private static ControlTemplate BuildHideDropdownTemplate()
         {
+            if (_cachedHideDropdownTemplate != null)
+                return _cachedHideDropdownTemplate;
             var xaml =
                 @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                          xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
@@ -1675,11 +1928,15 @@ namespace TDM.Tabs.AppMgr
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>";
-            return (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+            _cachedHideDropdownTemplate = (ControlTemplate)
+                System.Windows.Markup.XamlReader.Parse(xaml);
+            return _cachedHideDropdownTemplate;
         }
 
         private static ControlTemplate BuildSortDescToggleTemplate()
         {
+            if (_cachedSortDescToggleTemplate != null)
+                return _cachedSortDescToggleTemplate;
             var xaml =
                 @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                          xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
@@ -1712,7 +1969,7 @@ namespace TDM.Tabs.AppMgr
                                     </DoubleAnimation>
                                     <ColorAnimation Storyboard.TargetName='Arrow'
                                                     Storyboard.TargetProperty='(Shape.Stroke).(SolidColorBrush.Color)'
-                                                    To='#4CC2FF' Duration='0:0:0.12'/>
+                                                    To='#8B67FF' Duration='0:0:0.12'/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </Trigger.EnterActions>
@@ -1739,7 +1996,9 @@ namespace TDM.Tabs.AppMgr
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>";
-            return (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml);
+            _cachedSortDescToggleTemplate = (ControlTemplate)
+                System.Windows.Markup.XamlReader.Parse(xaml);
+            return _cachedSortDescToggleTemplate;
         }
 
         private void OpenHideTypesPopup(UIElement target, SectionUiRefs refs, AppSection section)
@@ -1768,7 +2027,7 @@ namespace TDM.Tabs.AppMgr
                 new TextBlock
                 {
                     Text = "Hide types",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF)),
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(10, 6, 10, 4),
@@ -1778,14 +2037,14 @@ namespace TDM.Tabs.AppMgr
                 new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(60, 0x4C, 0xC2, 0xFF)),
+                    Background = new SolidColorBrush(Color.FromArgb(60, 0x8B, 0x67, 0xFF)),
                     Margin = new Thickness(4, 2, 4, 2),
                 }
             );
 
-            var accentBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
-            var normalBrush = new SolidColorBrush(Color.FromRgb(0x7A, 0x9D, 0xC0));
-            var btnStyle = TryFindResource("DropdownMenuItemButtonStyle") as Style;
+            var accentBrush = new SolidColorBrush(Color.FromRgb(0x8B, 0x67, 0xFF));
+            var normalBrush = new SolidColorBrush(Color.FromRgb(0x9D, 0x7A, 0xC0));
+            var btnStyle = _dropdownMenuItemStyle;
 
             string[] types =
             {
@@ -1908,9 +2167,11 @@ namespace TDM.Tabs.AppMgr
             // Sort (reuse same logic as All Programs)
             SortEntries(results, sortBy, desc);
 
-            refs.FilteredApps.Clear();
-            foreach (var r in results)
-                refs.FilteredApps.Add(r);
+            refs.List!.ItemsSource = null;
+            refs.FilteredApps = new System.Collections.ObjectModel.ObservableCollection<AppEntry>(
+                results
+            );
+            refs.List!.ItemsSource = refs.FilteredApps;
 
             if (refs.StatusText is not null)
                 refs.StatusText.Text = $"{results.Count} items";
@@ -1929,7 +2190,7 @@ namespace TDM.Tabs.AppMgr
                 Margin = margin,
             };
 
-        // ── Section handlers ───────────────────────────────────────────────────
+        // -- Section handlers ---------------------------------------------------
         private void SecList_DblClick(object sender, MouseButtonEventArgs e)
         {
             if (sender is ListView lv && lv.SelectedItem is AppEntry app)
@@ -1975,7 +2236,7 @@ namespace TDM.Tabs.AppMgr
             // {
             //     sec.Apps.Remove(app);
             //     SaveState();
-            //     SetStatus($"Moved '{app.Name}' → '{target.Name}'.");
+            //     SetStatus($"Moved '{app.Name}' ? '{target.Name}'.");
             // }
         }
 
@@ -2057,158 +2318,164 @@ namespace TDM.Tabs.AppMgr
 
             AppUsageService.RecordInteraction(app.Name, app.LaunchPath);
 
-            var popup = new Popup
-            {
-                PlacementTarget = placementTarget,
-                Placement = PlacementMode.MousePoint,
-                AllowsTransparency = true,
-                StaysOpen = false,
-            };
+            var cm = MakeContextMenu();
 
-            var stack = new StackPanel
+            if (isBulk)
             {
-                Background = new SolidColorBrush(Color.FromArgb(255, 22, 32, 43)),
-            };
-
-            var border = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(255, 22, 32, 43)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 76, 194, 255)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(2),
-                Child = stack,
-            };
-
-            popup.Child = border;
-
-            void AddItem(string header, Action action, bool closeOnClick = true)
-            {
-                var btn_item = new Button
-                {
-                    Content = header,
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                btn_item.Click += (_, _) =>
-                {
-                    action();
-                    if (closeOnClick)
-                        popup.IsOpen = false;
-                };
-                stack.Children.Add(btn_item);
+                var header = MakeItem($"{apps.Count} apps selected", _menuAccent, _menuBg);
+                header.IsEnabled = false;
+                cm.Items.Add(header);
+                cm.Items.Add(MakeSep());
             }
-
-            void AddSeparator()
+            else
             {
-                stack.Children.Add(
-                    new Border
-                    {
-                        Height = 1,
-                        Background = new SolidColorBrush(Color.FromArgb(100, 76, 194, 255)),
-                        Margin = new Thickness(4, 2, 4, 2),
-                    }
+                // ── Open ► ──
+                var openCat = MakeCategory("Open", _menuBg);
+                StyleMenuRecursive(openCat);
+                openCat.Items.Add(MakeItem("▶  Launch", _menuGreen, _menuBg, () => LaunchApp(app)));
+                openCat.Items.Add(
+                    MakeItem(
+                        "📂  Open file location",
+                        _menuGreen,
+                        _menuBg,
+                        () => OpenFileLocation(app)
+                    )
                 );
-            }
+                cm.Items.Add(openCat);
 
-            void ShowSections()
-            {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-                foreach (var sec in _sections)
-                {
-                    var s = sec;
-                    AddItem(
-                        s.Name,
-                        () =>
-                        {
-                            int added = 0;
-                            foreach (var a in apps)
-                                if (AddToSection(a, s, save: false))
-                                    added++;
-                            if (added > 0)
-                            {
-                                SaveState();
-                                SetStatus(
-                                    isBulk
-                                        ? $"Added {added} apps → '{s.Name}'."
-                                        : $"Added '{app.Name}' → '{s.Name}'."
-                                );
-                            }
-                        }
-                    );
-                }
-            }
+                // ── Process ► ──
+                var procName = System.IO.Path.GetFileNameWithoutExtension(app.LaunchPath);
+                var processCat = MakeCategory("Process", _menuBg);
+                StyleMenuRecursive(processCat);
 
-            void ShowDeleteMenu()
-            {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-                if (isBulk)
-                {
-                    AddItem(
-                        $"🗑  Delete {apps.Count} source files",
-                        () =>
-                        {
-                            foreach (var a in apps)
-                                DeleteSource(a);
-                        }
-                    );
-                }
-                else
-                {
-                    AddItem("📄  Delete source file", () => DeleteSource(app));
-                    AddItem("📦  Delete application", () => DeleteApplication(app));
-                    AddItem("💣  Delete app + all related files", () => DeleteApplicationFull(app));
-                }
-            }
-
-            void ShowEditMenu()
-            {
-                stack.Children.Clear();
-                AddItem("←  Back", ShowMainMenu, closeOnClick: false);
-                AddSeparator();
-                AddItem(
-                    "🏷  Change definition...",
+                var showPM = MakeItem(
+                    "🔍  Show in Process Manager",
+                    _menuBlue,
+                    _menuBg,
                     () =>
                     {
-                        popup.StaysOpen = true;
-                        OpenDefinitionPopup(apps, placementTarget, () => popup.StaysOpen = false);
+                        if (Application.Current.MainWindow is MainWindow mw)
+                            mw.NavigateToProcessMgr(procName);
                     },
-                    closeOnClick: false
+                    enabled: false
                 );
+                var killProc = MakeItem(
+                    "💀  Kill Process",
+                    _menuRed,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        int killed = 0;
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill();
+                                killed++;
+                            }
+                            catch { }
+                        }
+                        SetStatus($"Killed {killed} instance(s) of {procName}.");
+                    },
+                    enabled: false
+                );
+                var killTree = MakeItem(
+                    "🌳  Kill Process Tree",
+                    _menuRed,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        int killed = 0;
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill(entireProcessTree: true);
+                                killed++;
+                            }
+                            catch { }
+                        }
+                        SetStatus($"Killed {killed} tree(s) of {procName}.");
+                    },
+                    enabled: false
+                );
+                var restartProc = MakeItem(
+                    "🔄  Restart Process",
+                    _menuOrange,
+                    _menuBg,
+                    () =>
+                    {
+                        var procs = Process.GetProcessesByName(procName);
+                        foreach (var p in procs)
+                        {
+                            try
+                            {
+                                p.Kill();
+                            }
+                            catch { }
+                        }
+                        try
+                        {
+                            Process.Start(
+                                new ProcessStartInfo
+                                {
+                                    FileName = app.LaunchPath,
+                                    UseShellExecute = true,
+                                }
+                            );
+                            SetStatus($"Restarted {procName}.");
+                        }
+                        catch (Exception ex)
+                        {
+                            SetStatus($"Restart failed: {ex.Message}");
+                        }
+                    },
+                    enabled: false
+                );
+
+                processCat.Items.Add(showPM);
+                processCat.Items.Add(killProc);
+                processCat.Items.Add(killTree);
+                processCat.Items.Add(MakeSep());
+                processCat.Items.Add(restartProc);
+                cm.Items.Add(processCat);
+
+                // Async enable process items
+                if (!string.IsNullOrEmpty(procName))
+                {
+                    _ = Task.Run(() => Process.GetProcessesByName(procName).Length > 0)
+                        .ContinueWith(
+                            t =>
+                            {
+                                if (t.Result)
+                                {
+                                    showPM.IsEnabled = true;
+                                    killProc.IsEnabled = true;
+                                    killTree.IsEnabled = true;
+                                    restartProc.IsEnabled = true;
+                                }
+                            },
+                            TaskScheduler.FromCurrentSynchronizationContext()
+                        );
+                }
+
+                cm.Items.Add(MakeSep());
             }
 
-            void ShowMainMenu()
-            {
-                stack.Children.Clear();
+            // ── Manage ► ──
+            var manageCat = MakeCategory("Manage", _menuBg);
+            StyleMenuRecursive(manageCat);
 
-                if (isBulk)
-                {
-                    stack.Children.Add(
-                        new TextBlock
-                        {
-                            Text = $"{apps.Count} apps selected",
-                            Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
-                            FontSize = 11,
-                            Margin = new Thickness(12, 6, 12, 4),
-                        }
-                    );
-                    AddSeparator();
-                }
-                else
-                {
-                    AddItem("▶  Launch", () => LaunchApp(app));
-                    AddItem("📂  Open file location", () => OpenFileLocation(app));
-                    AddSeparator();
-                }
-
-                // Remove from this section
-                AddItem(
+            // Remove from this section
+            manageCat.Items.Add(
+                MakeItem(
                     isBulk
                         ? $"✕  Remove {apps.Count} from {section.Name}"
                         : $"✕  Remove from {section.Name}",
+                    _menuOrange,
+                    _menuBg,
                     () =>
                     {
                         foreach (var a in apps)
@@ -2221,47 +2488,197 @@ namespace TDM.Tabs.AppMgr
                                 : $"Removed '{app.Name}' from '{section.Name}'."
                         );
                     }
-                );
+                )
+            );
 
-                // Add to other section
-                var addToButton = new Button
+            if (_sections.Count > 0)
+            {
+                var addToCat = MakeCategory("📌  Add to section", _menuBg);
+                addToCat.Foreground = _menuText;
+                addToCat.FontWeight = FontWeights.Normal;
+                StyleMenuRecursive(addToCat);
+                foreach (var sec in _sections)
                 {
-                    Content = _sections.Count > 0 ? "📌  Add to section  →" : "📌  Add to section",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                addToButton.Click += (_, _) =>
-                {
-                    if (_sections.Count > 0)
-                        ShowSections();
-                };
-                stack.Children.Add(addToButton);
-
-                AddSeparator();
-
-                var deleteButton = new Button
-                {
-                    Content = "🗑  Delete  →",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                deleteButton.Click += (_, _) => ShowDeleteMenu();
-                stack.Children.Add(deleteButton);
-
-                AddSeparator();
-
-                var editButton = new Button
-                {
-                    Content = "✏  Edit  →",
-                    Style = TryFindResource("DropdownMenuItemButtonStyle") as Style,
-                };
-                editButton.Click += (_, _) => ShowEditMenu();
-                stack.Children.Add(editButton);
+                    var s = sec;
+                    addToCat.Items.Add(
+                        MakeItem(
+                            s.Name,
+                            _menuText,
+                            _menuBg,
+                            () =>
+                            {
+                                int added = 0;
+                                foreach (var a in apps)
+                                    if (AddToSection(a, s, save: false))
+                                        added++;
+                                if (added > 0)
+                                {
+                                    SaveState();
+                                    SetStatus(
+                                        isBulk
+                                            ? $"Added {added} apps → '{s.Name}'."
+                                            : $"Added '{app.Name}' → '{s.Name}'."
+                                    );
+                                }
+                            }
+                        )
+                    );
+                }
+                manageCat.Items.Add(addToCat);
             }
 
-            ShowMainMenu();
-            popup.IsOpen = true;
+            manageCat.Items.Add(
+                MakeItem(
+                    "🏷  Change definition...",
+                    _menuText,
+                    _menuBg,
+                    () =>
+                    {
+                        OpenDefinitionPopup(apps, placementTarget, () => { });
+                    }
+                )
+            );
+            cm.Items.Add(manageCat);
+
+            // ── Delete ► ──
+            var deleteCat = MakeCategory("Delete", _menuBg);
+            StyleMenuRecursive(deleteCat);
+            if (isBulk)
+            {
+                deleteCat.Items.Add(
+                    MakeItem(
+                        $"🗑  Delete {apps.Count} source files",
+                        _menuRed,
+                        _menuBg,
+                        () =>
+                        {
+                            foreach (var a in apps)
+                                DeleteSource(a);
+                        }
+                    )
+                );
+            }
+            else
+            {
+                deleteCat.Items.Add(
+                    MakeItem("📄  Delete source file", _menuRed, _menuBg, () => DeleteSource(app))
+                );
+                deleteCat.Items.Add(
+                    MakeItem(
+                        "📦  Delete application",
+                        _menuRed,
+                        _menuBg,
+                        () => DeleteApplication(app)
+                    )
+                );
+                deleteCat.Items.Add(
+                    MakeItem(
+                        "💣  Delete app + all related files",
+                        _menuRed,
+                        _menuBg,
+                        () => DeleteApplicationFull(app)
+                    )
+                );
+            }
+            cm.Items.Add(deleteCat);
+
+            cm.Items.Add(MakeSep());
+            cm.Items.Add(
+                MakeItem("Refresh", _menuText, _menuBg, () => ApplySectionFilter(section))
+            );
+
+            StyleContextMenu(cm);
+
+            // ── Quick action icon bar ──
+            if (!isBulk)
+            {
+                var pName = System.IO.Path.GetFileNameWithoutExtension(app.LaunchPath);
+                var qPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(4, 4, 4, 2),
+                };
+                qPanel.Children.Add(
+                    MakeQuickButton("\u25B6", "Launch", _menuGreen, cm, () => LaunchApp(app))
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDCC2",
+                        "Open location",
+                        _menuGreen,
+                        cm,
+                        () => OpenFileLocation(app)
+                    )
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDC80",
+                        "Kill",
+                        _menuRed,
+                        cm,
+                        () =>
+                        {
+                            var procs = Process.GetProcessesByName(pName);
+                            int k = 0;
+                            foreach (var p in procs)
+                            {
+                                try
+                                {
+                                    p.Kill();
+                                    k++;
+                                }
+                                catch { }
+                            }
+                            SetStatus($"Killed {k} instance(s) of {pName}.");
+                        }
+                    )
+                );
+                qPanel.Children.Add(
+                    MakeQuickButton(
+                        "\uD83D\uDD04",
+                        "Restart",
+                        _menuOrange,
+                        cm,
+                        () =>
+                        {
+                            var procs = Process.GetProcessesByName(pName);
+                            foreach (var p in procs)
+                            {
+                                try
+                                {
+                                    p.Kill();
+                                }
+                                catch { }
+                            }
+                            try
+                            {
+                                Process.Start(
+                                    new ProcessStartInfo
+                                    {
+                                        FileName = app.LaunchPath,
+                                        UseShellExecute = true,
+                                    }
+                                );
+                                SetStatus($"Restarted {pName}.");
+                            }
+                            catch (Exception ex)
+                            {
+                                SetStatus($"Restart failed: {ex.Message}");
+                            }
+                        }
+                    )
+                );
+                cm.Items.Insert(0, MakeQuickBar(qPanel));
+                cm.Items.Insert(1, MakeSep());
+            }
+
+            cm.PlacementTarget = placementTarget;
+            cm.Placement = PlacementMode.MousePoint;
+            cm.IsOpen = true;
         }
 
-        // ── Drag & drop ────────────────────────────────────────────────────────
+        // -- Drag & drop --------------------------------------------------------
         private void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
             _dragStart = e.GetPosition(null);
 
@@ -2336,7 +2753,7 @@ namespace TDM.Tabs.AppMgr
             }
         }
 
-        // ── Scanning ───────────────────────────────────────────────────────────
+        // -- Scanning -----------------------------------------------------------
         private async void RefreshInstalledApps()
         {
             try
@@ -2571,7 +2988,7 @@ namespace TDM.Tabs.AppMgr
             // Sort
             SortEntries(results, sortBy, desc);
 
-            // Batch replace — detach/re-attach ItemsSource to avoid per-item layout
+            // Batch replace � detach/re-attach ItemsSource to avoid per-item layout
             ReplaceFilteredAndRebuild(results);
         }
 
@@ -2620,10 +3037,8 @@ namespace TDM.Tabs.AppMgr
             // Detach from UI to prevent per-item layout
             AllProgramsListView.ItemsSource = null;
 
-            _filtered.Clear();
-            foreach (var item in source)
-                _filtered.Add(item);
-
+            // Swap the backing collection in one shot instead of clear+add loop
+            _filtered = new System.Collections.ObjectModel.ObservableCollection<AppEntry>(source);
             AllProgramsListView.ItemsSource = _filtered;
 
             if (_iconMode)
@@ -2636,10 +3051,7 @@ namespace TDM.Tabs.AppMgr
                 return;
             AllProgramsIconList.ItemsSource = null;
 
-            _iconItems.Clear();
-            foreach (var item in source)
-                _iconItems.Add(item);
-
+            _iconItems = new System.Collections.ObjectModel.ObservableCollection<AppEntry>(source);
             AllProgramsIconList.ItemsSource = _iconItems;
         }
 
@@ -2677,7 +3089,7 @@ namespace TDM.Tabs.AppMgr
             ApplyFilter();
         }
 
-        // ── Core actions ───────────────────────────────────────────────────────
+        // -- Core actions -------------------------------------------------------
         private bool AddToSection(AppEntry src, AppSection target, bool save = true)
         {
             if (target.Apps.Any(a => SameEntry(a, src)))
@@ -2688,6 +3100,7 @@ namespace TDM.Tabs.AppMgr
             target.Apps.Add(Clone(src));
             if (save)
                 SaveState();
+            ApplySectionFilter(target);
             return true;
         }
 
@@ -2716,7 +3129,7 @@ namespace TDM.Tabs.AppMgr
                 var path = app.LaunchPath;
                 var args = "";
 
-                // Resolve .lnk → direct exe to bypass any shortcut-level UAC re-prompt
+                // Resolve .lnk ? direct exe to bypass any shortcut-level UAC re-prompt
                 if (
                     path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
                     && TryResolveLink(path, out var t, out var a)
@@ -2869,19 +3282,19 @@ namespace TDM.Tabs.AppMgr
                 MessageBox.Show(
                     $"Fully remove '{app.Name}'?\n\n"
                         + "This will:\n"
-                        + (string.IsNullOrWhiteSpace(uninstallCmd) ? "" : "• Run the uninstaller\n")
+                        + (string.IsNullOrWhiteSpace(uninstallCmd) ? "" : "� Run the uninstaller\n")
                         + (
                             string.IsNullOrWhiteSpace(installDir)
                                 ? ""
-                                : $"• Delete install folder: {installDir}\n"
+                                : $"� Delete install folder: {installDir}\n"
                         )
                         + (
                             !string.IsNullOrWhiteSpace(app.LaunchPath)
                             && File.Exists(app.LaunchPath)
-                                ? $"• Delete source file: {app.LaunchPath}\n"
+                                ? $"� Delete source file: {app.LaunchPath}\n"
                                 : ""
                         )
-                        + "• Remove from all sections\n\n"
+                        + "� Remove from all sections\n\n"
                         + "This cannot be undone.",
                     "Confirm full removal",
                     MessageBoxButton.YesNo,
@@ -2937,7 +3350,7 @@ namespace TDM.Tabs.AppMgr
                 return;
             }
 
-            // Find the MainWindow → switch to File Explorer tab → navigate
+            // Find the MainWindow ? switch to File Explorer tab ? navigate
             var mainWindow = Window.GetWindow(this) as TDM.MainWindow;
             if (mainWindow == null)
                 return;
@@ -3188,7 +3601,7 @@ namespace TDM.Tabs.AppMgr
                         sec.Apps.RemoveAt(i);
         }
 
-        // ── Helpers ────────────────────────────────────────────────────────────
+        // -- Helpers ------------------------------------------------------------
         private void EnsureDefaultSection()
         {
             if (_sections.Count == 0)
@@ -3302,7 +3715,7 @@ namespace TDM.Tabs.AppMgr
             catch { }
         }
 
-        // ── Persistence ────────────────────────────────────────────────────────
+        // -- Persistence --------------------------------------------------------
         private void LoadState()
         {
             try
@@ -3413,7 +3826,7 @@ namespace TDM.Tabs.AppMgr
             catch { }
         }
 
-        // ── Icon extraction ────────────────────────────────────────────────────
+        // -- Icon extraction ----------------------------------------------------
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
         private struct SHFILEINFO
         {
@@ -3532,7 +3945,7 @@ namespace TDM.Tabs.AppMgr
             return img;
         }
 
-        // ── Inner types ────────────────────────────────────────────────────────
+        // -- Inner types --------------------------------------------------------
         private sealed class SectionUiRefs
         {
             public TabItem Tab { get; set; } = null!;
@@ -3551,7 +3964,7 @@ namespace TDM.Tabs.AppMgr
 
         private sealed class AppEntry : INotifyPropertyChanged
         {
-            // Cached args object — avoids allocation on every icon update
+            // Cached args object � avoids allocation on every icon update
             private static readonly PropertyChangedEventArgs s_iconChanged = new(nameof(Icon));
             private static readonly PropertyChangedEventArgs s_sourceTypeChanged = new(
                 nameof(SourceType)

@@ -30,6 +30,17 @@ namespace TDM
         public MainWindow()
         {
             InitializeComponent();
+
+            // Pre-warm Process.GetProcessesByName — first call is slow (~500ms-1s)
+            // due to performance counter init; run at app startup so it's ready
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    Process.GetProcessesByName("_warmup");
+                }
+                catch { }
+            });
         }
 
         private NavState CaptureState()
@@ -50,12 +61,16 @@ namespace TDM
                 _lastAppSubTab = state.SubTab;
             }
             _navSuppressRecord = false;
+            UpdateBorderAccent();
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             ActionHistoryService.HistoryChanged += OnActionHistoryChanged;
             NotificationService.NotificationChanged += OnNotificationChanged;
+
+            SystemMonitorService.EnsureStarted();
+            SystemMonitorService.Updated += OnSelfUsageUpdated;
 
             MainTabs.SelectionChanged += MainTabs_SelectionChanged;
 
@@ -73,12 +88,14 @@ namespace TDM
             RefreshActionPreview();
             RefreshNotifications();
             EnsureElevationNotification();
+            UpdateBorderAccent();
         }
 
         private void Window_Closed(object? sender, EventArgs e)
         {
             ActionHistoryService.HistoryChanged -= OnActionHistoryChanged;
             NotificationService.NotificationChanged -= OnNotificationChanged;
+            SystemMonitorService.Updated -= OnSelfUsageUpdated;
             if (_appMgrTab != null)
                 _appMgrTab.SubTabChanged -= OnAppMgrSubTabChanged;
         }
@@ -86,8 +103,25 @@ namespace TDM
         // ── Navigation history ──────────────────────────────────────────────
         private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_navSuppressRecord || sender != MainTabs)
+            // SelectionChanged is a bubbling routed event; ignore child-control changes.
+            if (
+                _navSuppressRecord
+                || sender != MainTabs
+                || !ReferenceEquals(e.OriginalSource, MainTabs)
+            )
                 return;
+
+            UpdateBorderAccent();
+
+            // Entering File Explorer tab should behave like pressing Load.
+            if (
+                MainTabs.SelectedIndex == 1
+                && MainTabs.Items[1] is TabItem feTab
+                && feTab.Content is Tabs.FileExplorer.FileExplorerTab fe
+            )
+            {
+                fe.LoadCurrentPathFromBox();
+            }
 
             if (e.RemovedItems.Count > 0 && e.RemovedItems[0] is TabItem oldTab)
             {
@@ -129,11 +163,33 @@ namespace TDM
 
             if (e.ChangedButton == MouseButton.XButton1)
             {
+                // If File Explorer is active, try directory back first
+                if (
+                    MainTabs.SelectedIndex == 1
+                    && MainTabs.Items[1] is TabItem feTab
+                    && feTab.Content is Tabs.FileExplorer.FileExplorerTab fe
+                )
+                {
+                    fe.NavigateBack();
+                    e.Handled = true;
+                    return;
+                }
                 NavigateBack();
                 e.Handled = true;
             }
             else if (e.ChangedButton == MouseButton.XButton2)
             {
+                // If File Explorer is active, try directory forward first
+                if (
+                    MainTabs.SelectedIndex == 1
+                    && MainTabs.Items[1] is TabItem feTab2
+                    && feTab2.Content is Tabs.FileExplorer.FileExplorerTab fe2
+                )
+                {
+                    fe2.NavigateForward();
+                    e.Handled = true;
+                    return;
+                }
                 NavigateForward();
                 e.Handled = true;
             }
@@ -161,6 +217,82 @@ namespace TDM
 
             _navBack.Push(current);
             RestoreState(target);
+        }
+
+        // ── Animated rainbow border ──────────────────────────────
+        private System.Windows.Threading.DispatcherTimer? _rainbowTimer;
+        private double _rainbowPhase;
+
+        private void UpdateBorderAccent()
+        {
+            // Start the rainbow animation timer if not already running
+            if (_rainbowTimer == null)
+            {
+                _rainbowTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(30),
+                };
+                _rainbowTimer.Tick += (_, _) =>
+                {
+                    _rainbowPhase += 0.005;
+                    if (_rainbowPhase > 1.0)
+                        _rainbowPhase -= 1.0;
+                    UpdateRainbowGradient();
+                };
+                _rainbowTimer.Start();
+            }
+        }
+
+        private void UpdateRainbowGradient()
+        {
+            if (RainbowBorderBrush == null)
+                return;
+            // Two rainbows: double the angular frequency
+            var angle = _rainbowPhase * 720.0; // 2x 360deg
+            var rad = angle * Math.PI / 180.0;
+            var cos = Math.Cos(rad);
+            var sin = Math.Sin(rad);
+            RainbowBorderBrush.StartPoint = new Point(0.5 - cos * 0.5, 0.5 - sin * 0.5);
+            RainbowBorderBrush.EndPoint = new Point(0.5 + cos * 0.5, 0.5 + sin * 0.5);
+        }
+
+        // ── Cross-tab navigation API ─────────────────────────────
+        public void NavigateToFileExplorer(string path)
+        {
+            MainTabs.SelectedIndex = 1; // File Explorer
+            if (
+                MainTabs.Items[1] is TabItem tab
+                && tab.Content is Tabs.FileExplorer.FileExplorerTab fe
+            )
+                fe.NavigateTo(path);
+        }
+
+        public void NavigateToProcessMgr(string processName)
+        {
+            MainTabs.SelectedIndex = 2; // Process Manager
+            if (MainTabs.Items[2] is TabItem tab && tab.Content is Tabs.ProcessMgr.ProcessMgrTab pm)
+                pm.SelectProcess(processName);
+        }
+
+        public bool NavigateToTab(string header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+                return false;
+
+            foreach (var item in MainTabs.Items)
+            {
+                if (item is not TabItem tabItem)
+                    continue;
+
+                var tabHeader = tabItem.Header?.ToString();
+                if (string.Equals(tabHeader, header, StringComparison.OrdinalIgnoreCase))
+                {
+                    MainTabs.SelectedItem = tabItem;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void EnsureElevationNotification()
@@ -229,6 +361,46 @@ namespace TDM
             {
                 _historyUiUpdating = false;
             }
+
+            UpdateActionsMenuState();
+        }
+
+        private void UpdateActionsMenuState()
+        {
+            var canUndo = ActionHistoryService.CanUndo;
+            var canRedo = ActionHistoryService.CanRedo;
+            var enabledBrush = new SolidColorBrush(Color.FromRgb(0xEA, 0xF3, 0xFF));
+            var disabledBrush = new SolidColorBrush(Color.FromRgb(0x50, 0x68, 0x80));
+
+            ActionsUndoBtn.IsEnabled = canUndo;
+            ActionsUndoBtn.Foreground = canUndo ? enabledBrush : disabledBrush;
+
+            ActionsRedoBtn.IsEnabled = canRedo;
+            ActionsRedoBtn.Foreground = canRedo ? enabledBrush : disabledBrush;
+
+            CtxUndoBtn.IsEnabled = canUndo;
+            CtxUndoBtn.Foreground = canUndo ? enabledBrush : disabledBrush;
+
+            CtxRedoBtn.IsEnabled = canRedo;
+            CtxRedoBtn.Foreground = canRedo ? enabledBrush : disabledBrush;
+        }
+
+        private void OnSelfUsageUpdated()
+        {
+            var self = SystemMonitorService.SelfUsage;
+            TitleCpuText.Text = $"{self.CpuPercent:F1}%";
+            TitleRamText.Text = $"{self.RamMB:F0} MB";
+
+            var uptime = SystemMonitorService.SystemUsage.Uptime;
+            TitleUptimeText.Text = SystemMonitorService.FormatUptime(uptime);
+            var uptimeColor =
+                uptime.TotalHours >= 72 ? "#FF6B6B"
+                : uptime.TotalHours >= 12 ? "#FFB347"
+                : "#4CC2FF";
+            TitleUptimeText.Foreground = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)
+                    System.Windows.Media.ColorConverter.ConvertFromString(uptimeColor)
+            );
         }
 
         private void OnNotificationChanged()
@@ -417,7 +589,13 @@ namespace TDM
                 return;
         }
 
-        private void UndoAction_Click(object sender, RoutedEventArgs e)
+        private void ActionsMenuButton_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateActionsMenuState();
+            ActionsPopup.IsOpen = true;
+        }
+
+        private void ActionsUndo_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -431,6 +609,24 @@ namespace TDM
             {
                 ActionHistoryService.Log($"Undo failed: {ex.Message}");
             }
+            ActionsPopup.IsOpen = false;
+        }
+
+        private void ActionsRedo_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var record = ActionHistoryService.RedoLast();
+                if (record == null)
+                    ActionHistoryService.Log("Nothing to redo");
+                else
+                    ActionHistoryService.Log($"Redid: {record.Text}");
+            }
+            catch (Exception ex)
+            {
+                ActionHistoryService.Log($"Redo failed: {ex.Message}");
+            }
+            ActionsPopup.IsOpen = false;
         }
 
         private void ActionListBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -589,14 +785,8 @@ namespace TDM
             rootGrid.Children.Add(titleBar);
 
             // ── Info bar ──
-            var infoBar = new Border
-            {
-                Padding = new Thickness(16, 10, 16, 10),
-            };
-            var infoPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-            };
+            var infoBar = new Border { Padding = new Thickness(16, 10, 16, 10) };
+            var infoPanel = new StackPanel { Orientation = Orientation.Horizontal };
             var infoText = new TextBlock
             {
                 VerticalAlignment = VerticalAlignment.Center,
@@ -645,10 +835,7 @@ namespace TDM
             rootGrid.Children.Add(listBorder);
 
             // ── Bottom bar ──
-            var bottomBar = new Border
-            {
-                Padding = new Thickness(16, 12, 16, 14),
-            };
+            var bottomBar = new Border { Padding = new Thickness(16, 12, 16, 14) };
             var bottomGrid = new Grid();
             bottomGrid.ColumnDefinitions.Add(
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }
@@ -734,8 +921,7 @@ namespace TDM
 
                 if (ActionHistoryService.DroppedCount > 0)
                 {
-                    infoText.Text =
-                        $"Some older actions were dropped. {snapshot.Count} remaining.";
+                    infoText.Text = $"Some older actions were dropped. {snapshot.Count} remaining.";
                     changeBtn.Visibility = Visibility.Visible;
                 }
                 else

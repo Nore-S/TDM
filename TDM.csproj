@@ -7,9 +7,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>TDM</AssemblyName>
     <RootNamespace>TDM</RootNamespace>
+    <ApplicationIcon>tdm.ico</ApplicationIcon>
 
     <!-- Explicit Program.cs startup -->
     <StartupObject>TDM.Program</StartupObject>
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="tdm.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
+  </ItemGroup>
 </Project>

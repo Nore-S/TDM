@@ -1,0 +1,61 @@
+<UserControl x:Class="TDM.Tabs.StartupApps.StartupAppsTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#111317">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="Startup Apps" Foreground="#EAF3FF" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Manage programs that run when Windows starts." Foreground="#7AB0D0" FontSize="11" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="SearchBox" Grid.Column="0" Height="32" Margin="0,0,8,0"
+                     TextChanged="SearchBox_TextChanged"/>
+
+            <Button x:Name="RefreshBtn" Grid.Column="1" Content="Refresh" Width="90" Height="32"
+                    Margin="0,0,8,0" Click="RefreshBtn_Click"/>
+            <Button x:Name="DisableBtn" Grid.Column="2" Content="Disable Selected" Width="130" Height="32"
+                    Margin="0,0,8,0" Click="DisableBtn_Click"/>
+            <Button x:Name="CopyBtn" Grid.Column="3" Content="Copy Command" Width="110" Height="32"
+                    Margin="0,0,8,0" Click="CopyBtn_Click"/>
+            <Button x:Name="OpenLocationBtn" Grid.Column="4" Content="Open Location" Width="110" Height="32"
+                    Click="OpenLocationBtn_Click"/>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#1E2530" BorderBrush="#2A3445" BorderThickness="1" CornerRadius="8">
+            <ListView x:Name="StartupListView"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Foreground="#EAF3FF"
+                      FontSize="12"
+                      SelectionMode="Single">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Name" Width="190" DisplayMemberBinding="{Binding Name}"/>
+                        <GridViewColumn Header="Source" Width="140" DisplayMemberBinding="{Binding Source}"/>
+                        <GridViewColumn Header="Command" Width="420" DisplayMemberBinding="{Binding Command}"/>
+                        <GridViewColumn Header="Location" Width="250" DisplayMemberBinding="{Binding Location}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <TextBlock x:Name="StatusText" Grid.Row="3" Margin="0,8,0,0" Foreground="#7AB0D0" FontSize="12"/>
+    </Grid>
+</UserControl>

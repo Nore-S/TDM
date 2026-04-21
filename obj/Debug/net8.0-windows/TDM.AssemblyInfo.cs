@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TDM")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1bd597fd683111764c47f599b196b19b4b165d09")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9718982d5830b3b3b12a815894257156c85e5384")]
 [assembly: System.Reflection.AssemblyProductAttribute("TDM")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TDM")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

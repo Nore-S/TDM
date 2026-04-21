@@ -93,6 +93,30 @@ namespace TDM.Services
             return _data.TryGetValue(k, out var r) ? r : s_empty;
         }
 
+        public static Dictionary<string, AppUsageRecord> GetSnapshot()
+        {
+            EnsureLoaded();
+            lock (_lock)
+            {
+                var copy = new Dictionary<string, AppUsageRecord>(
+                    _data.Count,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                foreach (var kv in _data)
+                {
+                    var r = kv.Value;
+                    copy[kv.Key] = new AppUsageRecord
+                    {
+                        LaunchCount = r.LaunchCount,
+                        InteractionCount = r.InteractionCount,
+                        LastLaunched = r.LastLaunched,
+                        LastInteracted = r.LastInteracted,
+                    };
+                }
+                return copy;
+            }
+        }
+
         public static void RecordLaunch(string name, string launchPath)
         {
             EnsureLoaded();
