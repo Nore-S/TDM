@@ -1597,42 +1597,38 @@ namespace TDM.Tabs.FileExplorer
             // ── Open ► ─────────────────────────────────────────
             if (hasItem)
             {
-                var openSub = MakeFeCategory("📂 Open");
+                var openSub = MakeFeCategory("Open");
 
-                var openDefault = MakeMenuItem("📂  Open", text, _feBg);
+                var openDefault = MakeMenuItem("Open", text, _feBg);
                 openDefault.Click += (_, _) => OpenItem(item!);
                 openSub.Items.Add(openDefault);
 
                 if (isFile)
                 {
-                    var openAdmin = MakeMenuItem("🛡  Run as administrator", text, _feBg);
+                    var openAdmin = MakeMenuItem("Run as administrator", text, _feBg);
                     openAdmin.Click += (_, _) => OpenAsAdmin(item!);
                     openSub.Items.Add(openAdmin);
 
-                    var openWith = MakeMenuItem("🧩  Open with...", text, _feBg);
+                    var openWith = MakeMenuItem("Open with...", text, _feBg);
                     openWith.Click += (_, _) => OpenWith(item!);
                     openSub.Items.Add(openWith);
 
-                    var openNotepad = MakeMenuItem("📝  Open in Notepad", text, _feBg);
+                    var openNotepad = MakeMenuItem("Open in Notepad", text, _feBg);
                     openNotepad.Click += (_, _) => OpenInApp(item!, "notepad.exe");
                     openSub.Items.Add(openNotepad);
 
-                    var openVscode = MakeMenuItem("💻  Open in VS Code", text, _feBg);
+                    var openVscode = MakeMenuItem("Open in VS Code", text, _feBg);
                     openVscode.Click += (_, _) => OpenInApp(item!, "code", item!.FullPath);
                     openSub.Items.Add(openVscode);
                 }
 
                 if (isDir)
                 {
-                    var openHere = MakeMenuItem("➡  Navigate into", text, _feBg);
+                    var openHere = MakeMenuItem("Navigate into", text, _feBg);
                     openHere.Click += (_, _) => LoadDirectory(item!.FullPath);
                     openSub.Items.Add(openHere);
 
-                    var openExplorer = MakeMenuItem(
-                        "🪟  Open in Windows Explorer",
-                        text,
-                        _feBg
-                    );
+                    var openExplorer = MakeMenuItem("Open in Windows Explorer", text, _feBg);
                     openExplorer.Click += (_, _) =>
                     {
                         Process.Start("explorer.exe", $"\"{item!.FullPath}\"");
@@ -1640,7 +1636,7 @@ namespace TDM.Tabs.FileExplorer
                     };
                     openSub.Items.Add(openExplorer);
 
-                    var openTerminal = MakeMenuItem("💻  Open terminal here", text, _feBg);
+                    var openTerminal = MakeMenuItem("Open terminal here", text, _feBg);
                     openTerminal.Click += (_, _) =>
                     {
                         Process.Start(
@@ -1655,7 +1651,7 @@ namespace TDM.Tabs.FileExplorer
                     };
                     openSub.Items.Add(openTerminal);
 
-                    var openVscodeDir = MakeMenuItem("💻  Open in VS Code", text, _feBg);
+                    var openVscodeDir = MakeMenuItem("Open in VS Code", text, _feBg);
                     openVscodeDir.Click += (_, _) => OpenInApp(item!, "code", item!.FullPath);
                     openSub.Items.Add(openVscodeDir);
                 }
@@ -1666,23 +1662,23 @@ namespace TDM.Tabs.FileExplorer
             // ── Edit ► ─────────────────────────────────────────
             if (hasItem)
             {
-                var editSub = MakeFeCategory("✏ Edit");
+                var editSub = MakeFeCategory("Edit");
 
-                var rename = MakeMenuItem("✏  Rename", text, _feBg);
+                var rename = MakeMenuItem("Rename", text, _feBg);
                 rename.Click += (_, _) => RenameItem(item!);
                 editSub.Items.Add(rename);
 
-                var duplicate = MakeMenuItem("🧬  Duplicate", text, _feBg);
+                var duplicate = MakeMenuItem("Duplicate", text, _feBg);
                 duplicate.Click += (_, _) => DuplicateItem(item!);
                 editSub.Items.Add(duplicate);
 
-                var moveTo = MakeMenuItem("📦  Move to...", text, _feBg);
+                var moveTo = MakeMenuItem("Move to...", text, _feBg);
                 moveTo.Click += (_, _) => MoveItem(item!);
                 editSub.Items.Add(moveTo);
 
                 editSub.Items.Add(MakeFeSep());
 
-                var delete = MakeMenuItem("🗑  Delete", danger, _feBg);
+                var delete = MakeMenuItem("Delete", danger, _feBg);
                 delete.Click += (_, _) => DeleteItem(item!);
                 editSub.Items.Add(delete);
 
@@ -1692,9 +1688,9 @@ namespace TDM.Tabs.FileExplorer
             // ── Clipboard ► ────────────────────────────────────
             if (hasItem)
             {
-                var clipSub = MakeFeCategory("📋 Clipboard");
+                var clipSub = MakeFeCategory("Clipboard");
 
-                var copyPath = MakeMenuItem("📋  Copy full path", text, _feBg);
+                var copyPath = MakeMenuItem("Copy full path", text, _feBg);
                 copyPath.Click += (_, _) =>
                 {
                     Clipboard.SetText(item!.FullPath);
@@ -1702,7 +1698,7 @@ namespace TDM.Tabs.FileExplorer
                 };
                 clipSub.Items.Add(copyPath);
 
-                var copyName = MakeMenuItem("🏷  Copy name", text, _feBg);
+                var copyName = MakeMenuItem("Copy name", text, _feBg);
                 copyName.Click += (_, _) =>
                 {
                     Clipboard.SetText(item!.Name);
@@ -1712,7 +1708,7 @@ namespace TDM.Tabs.FileExplorer
 
                 if (isDir)
                 {
-                    var copyDirPath = MakeMenuItem("📁  Copy directory path", text, _feBg);
+                    var copyDirPath = MakeMenuItem("Copy directory path", text, _feBg);
                     copyDirPath.Click += (_, _) =>
                     {
                         Clipboard.SetText(item!.FullPath + "\\");
@@ -1723,7 +1719,7 @@ namespace TDM.Tabs.FileExplorer
 
                 if (isFile)
                 {
-                    var copyFile = MakeMenuItem("📄  Copy file to clipboard", text, _feBg);
+                    var copyFile = MakeMenuItem("Copy file to clipboard", text, _feBg);
                     copyFile.Click += (_, _) =>
                     {
                         var col = new System.Collections.Specialized.StringCollection();
@@ -1740,15 +1736,15 @@ namespace TDM.Tabs.FileExplorer
             // ── Info ► ─────────────────────────────────────────
             if (hasItem)
             {
-                var infoSub = MakeFeCategory("ℹ Info");
+                var infoSub = MakeFeCategory("Info");
 
-                var props = MakeMenuItem("⚙  Properties", text, _feBg);
+                var props = MakeMenuItem("Properties", text, _feBg);
                 props.Click += (_, _) => ShowProperties(item!);
                 infoSub.Items.Add(props);
 
                 if (isDir)
                 {
-                    var folderSize = MakeMenuItem("📏  Calculate folder size", text, _feBg);
+                    var folderSize = MakeMenuItem("Calculate folder size", text, _feBg);
                     folderSize.Click += async (_, _) =>
                     {
                         StatusText.Text = "Calculating...";
@@ -1797,7 +1793,7 @@ namespace TDM.Tabs.FileExplorer
 
                 if (isFile)
                 {
-                    var hash = MakeMenuItem("🔐  Copy MD5 hash", text, _feBg);
+                    var hash = MakeMenuItem("Copy MD5 hash", text, _feBg);
                     hash.Click += async (_, _) =>
                     {
                         StatusText.Text = "Hashing...";
@@ -1823,7 +1819,7 @@ namespace TDM.Tabs.FileExplorer
                     };
                     infoSub.Items.Add(hash);
 
-                    var sha256 = MakeMenuItem("🔐  Copy SHA-256 hash", text, _feBg);
+                    var sha256 = MakeMenuItem("Copy SHA-256 hash", text, _feBg);
                     sha256.Click += async (_, _) =>
                     {
                         StatusText.Text = "Hashing...";
@@ -1858,9 +1854,9 @@ namespace TDM.Tabs.FileExplorer
                 cm.Items.Add(MakeFeSep());
 
             // ── New ► (always available) ───────────────────────
-            var newSub = MakeFeCategory("🆕 New");
+            var newSub = MakeFeCategory("New");
 
-            var newFolder = MakeMenuItem("📁  Folder", text, _feBg);
+            var newFolder = MakeMenuItem("Folder", text, _feBg);
             newFolder.Click += (_, _) => NewFolder_Click(null!, null!);
             newSub.Items.Add(newFolder);
 
@@ -1892,7 +1888,7 @@ namespace TDM.Tabs.FileExplorer
             cm.Items.Add(newSub);
 
             // ── Refresh ────────────────────────────────────────
-            var refresh = MakeMenuItem("🔄  Refresh", text, _feBg);
+            var refresh = MakeMenuItem("Refresh", text, _feBg);
             refresh.Click += (_, _) => LoadDirectory(PathBox.Text.Trim());
             cm.Items.Add(refresh);
 

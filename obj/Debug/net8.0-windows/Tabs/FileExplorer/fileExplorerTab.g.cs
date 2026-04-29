@@ -133,13 +133,13 @@ namespace TDM.Tabs.FileExplorer {
         /// InitializeComponent
         /// </summary>
         [System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [System.CodeDom.Compiler.GeneratedCodeAttribute("PresentationBuildTasks", "10.0.6.0")]
+        [System.CodeDom.Compiler.GeneratedCodeAttribute("PresentationBuildTasks", "10.0.7.0")]
         public void InitializeComponent() {
             if (_contentLoaded) {
                 return;
             }
             _contentLoaded = true;
-            System.Uri resourceLocater = new System.Uri("/TDM;component/tabs/fileexplorer/fileexplorertab.xaml", System.UriKind.Relative);
+            System.Uri resourceLocater = new System.Uri("/TDM;V1.0.0.0;component/tabs/fileexplorer/fileexplorertab.xaml", System.UriKind.Relative);
             
             #line 1 "..\..\..\..\..\Tabs\FileExplorer\fileExplorerTab.xaml"
             System.Windows.Application.LoadComponent(this, resourceLocater);
@@ -149,7 +149,7 @@ namespace TDM.Tabs.FileExplorer {
         }
         
         [System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [System.CodeDom.Compiler.GeneratedCodeAttribute("PresentationBuildTasks", "10.0.6.0")]
+        [System.CodeDom.Compiler.GeneratedCodeAttribute("PresentationBuildTasks", "10.0.7.0")]
         [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Design", "CA1033:InterfaceMethodsShouldBeCallableByChildTypes")]
         [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Maintainability", "CA1502:AvoidExcessiveComplexity")]
