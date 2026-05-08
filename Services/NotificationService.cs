@@ -11,6 +11,8 @@ namespace TDM.Services
         public string Description { get; init; } = "";
         public string ActionText { get; init; } = "";
         public Action? Action { get; init; }
+        public string SecondaryActionText { get; init; } = "";
+        public Action? SecondaryAction { get; init; }
     }
 
     public static class NotificationService

@@ -553,31 +553,84 @@ namespace TDM
                 };
                 container.Children.Add(descBlock);
 
-                var actionBlock = new TextBlock
-                {
-                    Text = note.ActionText,
-                    Foreground = new SolidColorBrush(
-                        (Color)ColorConverter.ConvertFromString("#4CC2FF")
-                    ),
-                    FontSize = 11,
-                    FontWeight = FontWeights.Medium,
-                    Margin = new Thickness(0, 8, 0, 0),
-                    Cursor = Cursors.Hand,
-                };
-
                 var noteKey = note.Key;
-                actionBlock.MouseLeftButtonUp += (_, __) =>
+                void ExecuteNotificationAction(Action? action)
                 {
-                    note.Action?.Invoke();
+                    action?.Invoke();
                     // Don't remove session-elevate notification - let it stay until actually elevated
                     if (noteKey != "session-elevate")
                     {
                         NotificationService.Remove(noteKey);
                     }
                     NotificationPopup.IsOpen = false;
-                };
+                }
 
-                container.Children.Add(actionBlock);
+                var hasPrimaryAction = !string.IsNullOrWhiteSpace(note.ActionText);
+                var hasSecondaryAction =
+                    !string.IsNullOrWhiteSpace(note.SecondaryActionText)
+                    && note.SecondaryAction != null;
+
+                if (hasPrimaryAction || hasSecondaryAction)
+                {
+                    var actionsRow = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Margin = new Thickness(0, 8, 0, 0),
+                    };
+
+                    if (hasPrimaryAction)
+                    {
+                        var actionBlock = new TextBlock
+                        {
+                            Text = note.ActionText,
+                            Foreground = new SolidColorBrush(
+                                (Color)ColorConverter.ConvertFromString("#4CC2FF")
+                            ),
+                            FontSize = 11,
+                            FontWeight = FontWeights.Medium,
+                            Cursor = Cursors.Hand,
+                        };
+
+                        actionBlock.MouseLeftButtonUp += (_, __) =>
+                            ExecuteNotificationAction(note.Action);
+                        actionsRow.Children.Add(actionBlock);
+                    }
+
+                    if (hasSecondaryAction)
+                    {
+                        if (hasPrimaryAction)
+                        {
+                            actionsRow.Children.Add(
+                                new TextBlock
+                                {
+                                    Text = "  •  ",
+                                    Foreground = new SolidColorBrush(
+                                        (Color)ColorConverter.ConvertFromString("#6E839B")
+                                    ),
+                                    FontSize = 11,
+                                }
+                            );
+                        }
+
+                        var secondaryActionBlock = new TextBlock
+                        {
+                            Text = note.SecondaryActionText,
+                            Foreground = new SolidColorBrush(
+                                (Color)ColorConverter.ConvertFromString("#7AC09D")
+                            ),
+                            FontSize = 11,
+                            FontWeight = FontWeights.Medium,
+                            Cursor = Cursors.Hand,
+                        };
+
+                        secondaryActionBlock.MouseLeftButtonUp += (_, __) =>
+                            ExecuteNotificationAction(note.SecondaryAction);
+                        actionsRow.Children.Add(secondaryActionBlock);
+                    }
+
+                    container.Children.Add(actionsRow);
+                }
+
                 card.Child = container;
                 NotificationListBox.Items.Add(card);
             }

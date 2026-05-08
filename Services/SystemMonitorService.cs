@@ -79,6 +79,8 @@ namespace TDM.Services
                             "Your PC has been running for over 3 days straight. Performance, memory leaks, and stability degrade significantly. You should really restart soon.",
                         ActionText = "Dismiss",
                         Action = () => NotificationService.Remove("uptime-warning"),
+                        SecondaryActionText = "Restart now",
+                        SecondaryAction = RestartNow,
                     }
                 );
             }
@@ -94,6 +96,37 @@ namespace TDM.Services
                             "Your PC has been running for over 12 hours. Consider restarting if things feel sluggish.",
                         ActionText = "Dismiss",
                         Action = () => NotificationService.Remove("uptime-warning"),
+                        SecondaryActionText = "Restart now",
+                        SecondaryAction = RestartNow,
+                    }
+                );
+            }
+        }
+
+        private static void RestartNow()
+        {
+            try
+            {
+                Process.Start(
+                    new ProcessStartInfo
+                    {
+                        FileName = "shutdown.exe",
+                        Arguments = "/r /t 0",
+                        UseShellExecute = true,
+                    }
+                );
+            }
+            catch (Exception ex)
+            {
+                NotificationService.AddOrUpdate(
+                    new Notification
+                    {
+                        Key = "uptime-restart-error",
+                        Title = "Restart failed",
+                        Description =
+                            $"Could not trigger restart automatically: {ex.Message}",
+                        ActionText = "Dismiss",
+                        Action = () => NotificationService.Remove("uptime-restart-error"),
                     }
                 );
             }

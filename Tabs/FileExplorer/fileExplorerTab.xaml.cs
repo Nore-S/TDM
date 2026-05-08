@@ -377,9 +377,20 @@ namespace TDM.Tabs.FileExplorer
         {
             try
             {
-            // Stability rollback: keep only core navigation keys for now.
-            // Advanced sticky/menu key flows are temporarily disabled to isolate crashes.
-            if (e.Key != Key.Enter && e.Key != Key.Back && e.Key != Key.Left && e.Key != Key.Right)
+            // Handle file explorer navigation/menu keys here; let ListView handle others.
+            if (
+                e.Key != Key.Enter
+                && e.Key != Key.Back
+                && e.Key != Key.Left
+                && e.Key != Key.Right
+                && e.Key != Key.Up
+                && e.Key != Key.Down
+                && e.Key != Key.Space
+                && e.Key != Key.LeftCtrl
+                && e.Key != Key.RightCtrl
+                && e.Key != Key.LeftShift
+                && e.Key != Key.RightShift
+            )
                 return;
 
             // Track physical modifier state for sticky detection
@@ -1268,7 +1279,7 @@ namespace TDM.Tabs.FileExplorer
                 var moreStack = new StackPanel();
                 foreach (var ext in moreTypes)
                 {
-                    var item = MakeActionBtn($"  {ext}", text, _feBg);
+                    var item = MakeActionBtn(ext, text, _feBg);
                     var ce = ext;
                     item.Click += (_, _) =>
                     {
@@ -1290,7 +1301,7 @@ namespace TDM.Tabs.FileExplorer
             // ── Actions ───────────────────────────────
             stack.Children.Add(MakeHeader("⚡ Actions", accent));
 
-            var clearTempBtn = MakeActionBtn("🧹  Clear Temp folder", text, _feBg);
+            var clearTempBtn = MakeActionBtn("🧹", "Clear Temp folder", text, _feBg);
             clearTempBtn.Click += (_, _) =>
             {
                 popup.IsOpen = false;
@@ -1298,7 +1309,7 @@ namespace TDM.Tabs.FileExplorer
             };
             stack.Children.Add(clearTempBtn);
 
-            var openExplBtn = MakeActionBtn("📂  Open in Windows Explorer", text, _feBg);
+            var openExplBtn = MakeActionBtn("📂", "Open in Windows Explorer", text, _feBg);
             openExplBtn.Click += (_, _) =>
             {
                 popup.IsOpen = false;
@@ -1314,7 +1325,30 @@ namespace TDM.Tabs.FileExplorer
             };
             stack.Children.Add(openExplBtn);
 
-            var termBtn = MakeActionBtn("💻  Open terminal here", text, _feBg);
+            var openCodeBtn = MakeActionBtn("⌨", "Open in VS Code", text, _feBg);
+            openCodeBtn.Click += (_, _) =>
+            {
+                popup.IsOpen = false;
+                var dir = PathBox.Text.Trim();
+                if (Directory.Exists(dir))
+                {
+                    Process.Start(
+                        new ProcessStartInfo
+                        {
+                            FileName = "code",
+                            Arguments = $"\"{dir}\"",
+                            UseShellExecute = true,
+                        }
+                    );
+                    StatusText.Text = "Opened in VS Code.";
+                    ActionHistoryService.Log("FileExplorer: Opened in VS Code");
+                }
+                else
+                    StatusText.Text = "Path does not exist.";
+            };
+            stack.Children.Add(openCodeBtn);
+
+            var termBtn = MakeActionBtn("💻", "Open terminal here", text, _feBg);
             termBtn.Click += (_, _) =>
             {
                 popup.IsOpen = false;
@@ -1337,7 +1371,7 @@ namespace TDM.Tabs.FileExplorer
             };
             stack.Children.Add(termBtn);
 
-            var copyPathBtn = MakeActionBtn("📋  Copy current path", text, _feBg);
+            var copyPathBtn = MakeActionBtn("📋", "Copy current path", text, _feBg);
             copyPathBtn.Click += (_, _) =>
             {
                 popup.IsOpen = false;
@@ -1346,7 +1380,7 @@ namespace TDM.Tabs.FileExplorer
             };
             stack.Children.Add(copyPathBtn);
 
-            var folderSizeBtn = MakeActionBtn("📊  Show folder size", text, _feBg);
+            var folderSizeBtn = MakeActionBtn("📊", "Show folder size", text, _feBg);
             folderSizeBtn.Click += async (_, _) =>
             {
                 popup.IsOpen = false;
@@ -1437,10 +1471,55 @@ namespace TDM.Tabs.FileExplorer
                 Background = bg,
                 BorderThickness = new Thickness(0),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(6, 4, 6, 4),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(2, 1, 2, 1),
                 Cursor = Cursors.Hand,
                 FontSize = 12,
             };
+
+        private static Button MakeActionBtn(string icon, string label, Brush fg, Brush bg)
+        {
+            var content = new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            content.ColumnDefinitions.Add(
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }
+            );
+
+            var iconBlock = new TextBlock
+            {
+                Text = icon,
+                Foreground = fg,
+                Width = 20,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            var labelBlock = new TextBlock
+            {
+                Text = label,
+                Foreground = fg,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0),
+            };
+
+            Grid.SetColumn(iconBlock, 0);
+            Grid.SetColumn(labelBlock, 1);
+            content.Children.Add(iconBlock);
+            content.Children.Add(labelBlock);
+
+            return new Button
+            {
+                Content = content,
+                Foreground = fg,
+                Background = bg,
+                BorderThickness = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(8, 5, 8, 5),
+                Margin = new Thickness(2, 1, 2, 1),
+                Cursor = Cursors.Hand,
+                FontSize = 12,
+            };
+        }
 
         private static Button MakeExtBtn(string ext, Brush fg, Brush bg, Brush border) =>
             new()
@@ -1958,6 +2037,14 @@ namespace TDM.Tabs.FileExplorer
                 cm.Items.Insert(0, MakeQuickBar(qPanel, _feBg));
                 cm.Items.Insert(1, MakeFeSep());
             }
+
+            _activeContextMenu = cm;
+            cm.PreviewKeyDown += ContextMenu_PreviewKeyDown;
+            cm.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_activeContextMenu, cm))
+                    _activeContextMenu = null;
+            };
 
             FileListView.ContextMenu = cm;
 
