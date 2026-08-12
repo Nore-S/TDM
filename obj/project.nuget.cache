@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "SaIUtYVMy84=",
+  "dgSpecHash": "HQBmS00dPog=",
   "success": true,
-  "projectFilePath": "C:\\Program Files\\Utvikling\\TDM\\TDM.csproj",
+  "projectFilePath": "C:\\Users\\aa1321\\Documents\\GitHub\\TDM\\TDM.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.win32.systemevents\\8.0.0\\microsoft.win32.systemevents.8.0.0.nupkg.sha512",
     "C:\\Users\\aa1321\\.nuget\\packages\\system.codedom\\8.0.0\\system.codedom.8.0.0.nupkg.sha512",
@@ -10,10 +10,10 @@
     "C:\\Users\\aa1321\\.nuget\\packages\\system.drawing.common\\8.0.0\\system.drawing.common.8.0.0.nupkg.sha512",
     "C:\\Users\\aa1321\\.nuget\\packages\\system.management\\8.0.0\\system.management.8.0.0.nupkg.sha512",
     "C:\\Users\\aa1321\\.nuget\\packages\\system.serviceprocess.servicecontroller\\8.0.0\\system.serviceprocess.servicecontroller.8.0.0.nupkg.sha512",
-    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.29\\microsoft.netcore.app.ref.8.0.29.nupkg.sha512",
-    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.29\\microsoft.windowsdesktop.app.ref.8.0.29.nupkg.sha512",
-    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.29\\microsoft.aspnetcore.app.ref.8.0.29.nupkg.sha512",
-    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.29\\microsoft.netcore.app.host.win-x64.8.0.29.nupkg.sha512"
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.30\\microsoft.netcore.app.ref.8.0.30.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.30\\microsoft.windowsdesktop.app.ref.8.0.30.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.30\\microsoft.aspnetcore.app.ref.8.0.30.nupkg.sha512",
+    "C:\\Users\\aa1321\\.nuget\\packages\\microsoft.netcore.app.host.win-arm64\\8.0.30\\microsoft.netcore.app.host.win-arm64.8.0.30.nupkg.sha512"
   ],
   "logs": []
 }
